@@ -23,9 +23,12 @@ def get_assistant_service() -> AssistantService:
     summary_llm = None
     if str(settings.LLM_PROVIDER).lower() == "gemini" and settings.GEMINI_API_KEY:
         try:
+            chatbot_model_name = (
+                getattr(settings, "GEMINI_CHATBOT_MODEL_NAME", None) or ""
+            ).strip() or settings.GEMINI_MODEL_NAME
             summary_llm = GeminiSummaryLLMService(
                 api_key=settings.GEMINI_API_KEY,
-                model_name=settings.GEMINI_MODEL_NAME,
+                model_name=chatbot_model_name,
                 timeout_seconds=getattr(settings, "GEMINI_TIMEOUT_SECONDS", 10.0),
             )
         except Exception as e:

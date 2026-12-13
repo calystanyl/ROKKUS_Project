@@ -33,6 +33,7 @@ try:
         # Konfigurasi Google Gemini API
         GEMINI_API_KEY: str | None = None
         GEMINI_MODEL_NAME: str = "gemini-2.5-flash"
+        GEMINI_CHATBOT_MODEL_NAME: str | None = None
         GEMINI_TIMEOUT_SECONDS: float = 10.0
 
 except ImportError:  # pragma: no cover
@@ -50,6 +51,7 @@ except ImportError:  # pragma: no cover
         )
         GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY", None)
         GEMINI_MODEL_NAME: str = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
+        GEMINI_CHATBOT_MODEL_NAME: str | None = os.getenv("GEMINI_CHATBOT_MODEL_NAME", None)
         GEMINI_TIMEOUT_SECONDS: float = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "10.0"))
 
 
