@@ -293,15 +293,15 @@ Pengujian otomatis dijalankan secara berkala menggunakan pytest:
 pytest ai/genai/tests/ -v
 ```
 **Status Pengujian Terkini**:
-- **Total Tests**: **93 passed, 0 failed** (100% kelulusan).
+- **Total Tests**: **152 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking).
 - **Cakupan Pengujian**:
-  - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE (14 tests).
-  - `test_ds_adapter.py`: Validasi adapter dataset DS (7 tests).
-  - `test_backend_contract.py`: Validasi kontrak payload backend & HTTP 422 (4 tests).
-  - `test_gemini_integration.py`: Mock timeout, 429, dan 503 UNAVAILABLE (10 tests).
-  - `test_guardrails.py` & `test_daily_summary_guardrails.py`: Keamanan prompt & deteksi halusinasi (14 tests).
-  - `test_ml_integration.py`: Kontrak 11 fitur ML, forecasting T+7, & resilience fallback (16 tests).
-  - `test_endpoints.py`, `test_daily_summary.py`, `test_mock_inventory.py`, `test_mock_llm.py`, `test_prompt_builder.py` (28 tests).
+  - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE.
+  - `test_ds_adapter.py` & `test_actual_analysis.py`: Validasi adapter dataset DS & analisis snapshot aktual.
+  - `test_backend_contract.py`: Validasi kontrak payload backend & HTTP 422.
+  - `test_gemini_integration.py` & `test_chatbot_model_config.py`: Integrasi Gemini, konfigurasi model independen (`gemini-3.5-flash-lite` untuk chatbot, fallback `GEMINI_MODEL_NAME`), mock timeout, 429, dan 503.
+  - `test_guardrails.py` & `test_daily_summary_guardrails.py`: Keamanan prompt & deteksi halusinasi.
+  - `test_ml_integration.py` & `test_hybrid_ai_integration.py`: Kontrak 11 fitur ML, forecasting T+7, & resilience fallback.
+  - `test_rag_whatsapp_integration.py`, `test_endpoints.py`, `test_daily_summary.py`, `test_mock_inventory.py`, `test_mock_llm.py`, `test_prompt_builder.py`: Pengujian endpoint, RAG (`ChromaDB` utama / `InMemoryVectorStore` fallback, `TfidfVectorizer`, cosine similarity, Gemini), Intent Classification (5 kelas, 54 sampel, 40 train / 14 test, accuracy 50%, Macro F1-Score 38,22% — terbatas oleh ukuran dataset), serta layanan mock & prompt builder.
 
 ### Laporan Perbandingan & Evaluasi Model
 Dokumentasi lengkap mengenai analisis model LLM, komparasi pendekatan Generative AI vs Deterministic Fallback, hasil evaluasi empiris live 12 skenario (`gemini-3.8-flash` vs `gemini-3.5-flash-lite`, dengan `gemini-2.5-flash` sebagai riwayat eksperimen `404 NOT_FOUND`), serta audit **Intent Classification** (`TF-IDF + MultinomialNB`, 5 kelas, 54 sampel, akurasi uji 50% pada split 75/25 karena keterbatasan ukuran dataset) dan **RAG** (`TfidfVectorizer` + `ChromaDB` cosine similarity + Gemini, fallback `InMemoryVectorStore`) dapat dilihat pada:
