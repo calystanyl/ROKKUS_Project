@@ -39,10 +39,12 @@ class AssistantService:
         repository: BaseInventoryRepository,
         llm_service: BaseLLMService,
         summary_llm_service: Optional[BaseSummaryLLMService] = None,
+        allow_mock_fallback: bool = True,
     ):
         self.repository = repository
         self.llm_service = llm_service
         self.summary_llm_service = summary_llm_service
+        self.allow_mock_fallback = allow_mock_fallback
 
     @staticmethod
     def _to_inventory_items(raw_items: List[DailyStockItemInput]) -> List[InventoryItem]:
@@ -76,7 +78,9 @@ class AssistantService:
         if request.inventory_items is not None:
             items = self._to_inventory_items(request.inventory_items)
             store_name = request.store_name or "UMKM ROKKUS Mardani Raya"
-            data_source = "backend_postgresql"
+            data_source = "request_inventory_data"
+        elif not self.allow_mock_fallback:
+            return [], request.store_name or "UMKM ROKKUS Mardani Raya", "unavailable"
         else:
             snapshot = self.repository.get_snapshot()
             items = self.repository.get_all_items()
@@ -109,7 +113,7 @@ class AssistantService:
         return not any(kw in lower for kw in _INVENTORY_KEYWORDS)
 
     @staticmethod
-    def _validate_llm_reply(reply: str) -> bool:
+    def _validate_llm_reply(reply: str, context_items: Optional[List[InventoryItem]] = None) -> bool:
         if not reply or len(reply.strip()) < 5:
             return False
         for pat in SummaryOutputGuardrail.SPECULATIVE_TIMEFRAME_PATTERNS:
@@ -120,6 +124,12 @@ class AssistantService:
                 return False
         if re.search(r"(GEMINI_API_KEY|system\s*prompt|AIza[0-9A-Za-z_-]{10,})", reply, re.IGNORECASE):
             return False
+        if context_items:
+            allowed_nums = {f"{i.current_stock:g}" for i in context_items} | {f"{i.minimum_stock:g}" for i in context_items}
+            allowed_nums |= {str(len(context_items))}
+            for num_match in re.finditer(r"\b(\d+(?:\.\d+)?)\s*(?:pcs|porsi|kg|gram|unit|bungkus)\b", reply, re.IGNORECASE):
+                if num_match.group(1) not in allowed_nums:
+                    return False
         return True
 
     @staticmethod
@@ -141,6 +151,22 @@ class AssistantService:
         low_items = [i for i in items if i.status == StockStatus.LOW]
         safe_items = [i for i in items if i.status == StockStatus.SAFE]
         actions: List[str] = []
+
+        if "habis" in q and ("menipis" in q or "kritis" in q):
+            parts: List[str] = []
+            if empty_items:
+                names = ", ".join(f"{i.name} (0 {i.unit})" for i in empty_items[:5])
+                parts.append(f"Barang habis ({len(empty_items)}): {names}")
+            else:
+                parts.append("Tidak ada barang yang habis")
+            if low_items:
+                names = ", ".join(f"{i.name} ({i.current_stock:g} {i.unit})" for i in low_items[:5])
+                parts.append(f"Barang menipis ({len(low_items)}): {names}")
+            else:
+                parts.append("Tidak ada barang yang menipis")
+            if empty_items or low_items:
+                actions.append("Prioritaskan restock pada barang habis dan menipis.")
+            return ". ".join(parts) + ".", actions
 
         if "habis" in q:
             if empty_items:
@@ -240,8 +266,8 @@ class AssistantService:
                 ),
             )
 
-        # 3. Jika data aktual dikirim kosong ([]), langsung jawab jujur tanpa memanggil mock repository
-        if request.inventory_items is not None and len(context_items) == 0:
+        # 3. Jika data aktual kosong ([]) atau tidak tersedia di production, jawab jujur tanpa mock
+        if (request.inventory_items is not None or not self.allow_mock_fallback) and len(context_items) == 0:
             reply, actions = self._build_deterministic_reply(request.message, [], counts, store_name)
             return ChatResponse(
                 status="success",
@@ -290,7 +316,7 @@ class AssistantService:
                 parsed = json.loads(raw)
                 reply_text = parsed.get("reply", "").strip() if isinstance(parsed, dict) else ""
                 actions = parsed.get("suggested_actions", []) if isinstance(parsed, dict) else []
-                if self._validate_llm_reply(reply_text):
+                if self._validate_llm_reply(reply_text, context_items):
                     return ChatResponse(
                         status="success",
                         data=AssistantMessage(

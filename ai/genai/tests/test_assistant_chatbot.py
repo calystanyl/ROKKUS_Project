@@ -53,7 +53,7 @@ def test_chatbot_normal_low_empty_and_summary_fallback():
         assert r1.status_code == 200
         assert "25 pcs" in r1.json()["data"]["reply"]
         assert r1.json()["data"]["meta"]["fallback_applied"] is True
-        assert r1.json()["data"]["meta"]["data_source"] == "backend_postgresql"
+        assert r1.json()["data"]["meta"]["data_source"] == "request_inventory_data"
 
         # 2. Pertanyaan barang menipis
         r2 = client.post("/api/v1/assistant/chat", json={"message": "Barang apa saja yang stoknya menipis?", "inventory_items": SAMPLE_ITEMS})
@@ -160,3 +160,71 @@ def test_chatbot_gemini_valid_response_and_http_500_sanitized():
         r_500 = client.post("/api/v1/assistant/chat", json={"message": "Berapa stok roti?"})
         assert r_500.status_code == 500
         assert "SECRET_DB_PASSWORD_LEAK" not in r_500.text
+
+
+def test_chatbot_production_no_mock_and_combined_query_and_hallucinated_qty():
+    client = TestClient(app)
+
+    # 1. Production mode (allow_mock_fallback=False) + inventory_items=None -> tidak boleh pakai mock repository
+    app.dependency_overrides[get_assistant_service] = lambda: AssistantService(
+        repository=MockInventoryRepository(),
+        llm_service=MockLLMService(),
+        summary_llm_service=None,
+        allow_mock_fallback=False,
+    )
+    try:
+        r_prod = client.post("/api/v1/assistant/chat", json={"message": "Berapa stok roti?"})
+        assert r_prod.status_code == 200
+        assert r_prod.json()["data"]["meta"]["data_source"] == "unavailable"
+        assert "belum tersedia" in r_prod.json()["data"]["reply"].lower()
+    finally:
+        app.dependency_overrides.clear()
+
+    # 2. Pertanyaan gabungan "menipis dan habis" pada fallback
+    app.dependency_overrides[get_assistant_service] = _override(_FakeGemini(exc=TimeoutError("504")))
+    try:
+        r_comb = client.post("/api/v1/assistant/chat", json={"message": "Barang apa saja yang menipis dan habis?", "inventory_items": SAMPLE_ITEMS})
+        assert r_comb.status_code == 200
+        reply = r_comb.json()["data"]["reply"]
+        assert "Bungkus Roti" in reply
+        assert "Selai Strawberry" in reply
+    finally:
+        app.dependency_overrides.clear()
+
+    # 3. Halusinasi jumlah stok (999 pcs tidak ada di context_items) -> ditolak guardrail -> fallback
+    app.dependency_overrides[get_assistant_service] = _override(
+        _FakeGemini(reply_json=json.dumps({"reply": "Stok Roti Kukus Coklat saat ini adalah 999 pcs."}))
+    )
+    try:
+        r_hal = client.post("/api/v1/assistant/chat", json={"message": "Berapa stok Roti Kukus Coklat?", "inventory_items": SAMPLE_ITEMS})
+        assert r_hal.status_code == 200
+        assert r_hal.json()["data"]["meta"]["fallback_applied"] is True
+        assert "guardrail_violation" in r_hal.json()["data"]["meta"]["guardrail_status"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chatbot_gemini_init_failure_in_production_uses_deterministic_fallback(monkeypatch):
+    from src.api.v1.endpoints import chat as chat_ep
+
+    monkeypatch.setattr(chat_ep.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(chat_ep.settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(chat_ep.settings, "GEMINI_API_KEY", "dummy-key")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("Init failed")
+
+    monkeypatch.setattr(chat_ep, "GeminiSummaryLLMService", boom)
+    svc = chat_ep.get_assistant_service()
+    assert svc.allow_mock_fallback is False
+    assert svc.summary_llm_service is None
+
+    app.dependency_overrides[get_assistant_service] = lambda: svc
+    try:
+        client = TestClient(app)
+        r = client.post("/api/v1/assistant/chat", json={"message": "Berapa stok roti?"})
+        assert r.status_code == 200
+        assert r.json()["data"]["meta"]["provider"] == "deterministic_fallback"
+        assert r.json()["data"]["meta"]["data_source"] == "unavailable"
+    finally:
+        app.dependency_overrides.clear()

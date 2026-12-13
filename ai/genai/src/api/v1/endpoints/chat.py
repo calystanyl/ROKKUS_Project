@@ -17,6 +17,7 @@ router = APIRouter(prefix="/assistant", tags=["Assistant"])
 
 def get_assistant_service() -> AssistantService:
     """Dependency provider untuk AssistantService (Gemini jika dikonfigurasi, atau Mock)."""
+    is_prod = str(settings.ENVIRONMENT).lower() == "production"
     repo = MockInventoryRepository()
     llm = MockLLMService()
     summary_llm = None
@@ -29,7 +30,12 @@ def get_assistant_service() -> AssistantService:
             )
         except Exception as e:
             logger.warning(f"Gagal menginisialisasi GeminiSummaryLLMService untuk chatbot: {type(e).__name__}")
-    return AssistantService(repository=repo, llm_service=llm, summary_llm_service=summary_llm)
+    return AssistantService(
+        repository=repo,
+        llm_service=llm,
+        summary_llm_service=summary_llm,
+        allow_mock_fallback=not is_prod,
+    )
 
 
 @router.post(
