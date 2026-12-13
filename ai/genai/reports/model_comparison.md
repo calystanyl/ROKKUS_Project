@@ -164,3 +164,28 @@ Evaluasi empiris dijalankan secara sekuensial (jeda ≥ 1 detik) menggunakan dat
 - **Kandidat Utama:** **`gemini-3.5-flash-lite`** direkomendasikan sebagai kandidat utama *Inventory Assistant Chatbot* karena unggul pada keandalan API (100% vs 70%), kepatuhan guardrail tanpa fallback (100% vs 50%), akurasi fakta (90% automated / 100% manual review), serta latensi sangat rendah (~0.55 dtk vs ~18.80 dtk) yang sesuai untuk operasional UMKM. Hasil ini berasal dari evaluasi awal dengan sampel terbatas (12 skenario) dan bukan benchmark universal.
 - **Audit Konfigurasi Independen:** Saat ini `GEMINI_MODEL_NAME` di `ai/genai/src/core/config.py` masih digunakan bersama oleh *Daily Stock Summary*, *Inventory Assistant Chatbot*, dan *WhatsApp Chatbot*. `GeminiSummaryLLMService` sudah mendukung parameter `model_name` opsional. **Rekomendasi minimal (belum diterapkan):** tambahkan variabel opsional `GEMINI_CHATBOT_MODEL_NAME` di `config.py` (fallback ke `GEMINI_MODEL_NAME`) dan teruskan ke `GeminiSummaryLLMService(model_name=...)` khusus untuk *Inventory Assistant Chatbot*.
 - **Technical Debt Non-Blocking:** Pengujian `pytest tests/ -q` (152 passed) mencatat 27 `DeprecationWarning` (2 dari `starlette`/`fastapi` internal, 25 dari `datetime.datetime.utcnow()` pada `test_rag_whatsapp_integration.py` / Pydantic) yang dicatat sebagai *technical debt* non-blocking.
+
+---
+
+## 10. Audit & Evaluasi Intent Classification serta RAG (Modul Non-Aktif pada Solusi Akhir)
+
+> **Catatan Cakupan:** WhatsApp Chatbot tidak digunakan dalam solusi akhir ROKKUS karena kendala persyaratan administrasi aktivasi Meta WhatsApp Cloud API. Namun, hasil pengembangan **Intent Classification** dan **RAG** tetap didokumentasikan sebagai artefak teknis modul `ai/genai/`.
+
+### A. Evaluasi Intent Classification (`evaluate_intent_classifier.py`)
+- **Dataset:** `ROKKUS_INTENT_TRAINING_CORPUS` di `src/services/intent_classifier.py` (54 ujaran berbahasa Indonesia terkait UMKM ROKKUS).
+- **5 Kelas & Distribusi:** `product_info` (12), `out_of_context` (12), `order_request` (11), `complaint` (10), `stock_summary` (9).
+- **Algoritma & Preprocessing:** `Pipeline` `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)` + `MultinomialNB(alpha=0.1)` (lowercase & tokenisasi bawaan TF-IDF).
+- **Pembagian Data (Tanpa Data Leakage):** Stratified split 75/25 (`random_state=42`): **40 data latih**, **14 data uji** (`reports/intent_eval_results.json`).
+- **Hasil Evaluasi pada Data Uji (n=14):**
+  - **Accuracy:** `0.5000` (7/14)
+  - **Precision (Macro / Weighted):** `0.3667` / `0.3929`
+  - **Recall (Macro / Weighted):** `0.4667` / `0.5000`
+  - **F1-Score (Macro / Weighted):** `0.3822` / `0.4095`
+  - **Confusion Matrix** (`['complaint', 'order_request', 'out_of_context', 'product_info', 'stock_summary']`):
+    - `complaint`: `[0, 3, 0, 0, 0]` | `order_request`: `[0, 2, 0, 1, 0]` | `out_of_context`: `[0, 0, 2, 1, 0]` | `product_info`: `[0, 0, 0, 3, 0]` | `stock_summary`: `[0, 1, 0, 1, 0]`
+- **Status & Keterbatasan:** Memenuhi **Main Quest** sebagai model AI tambahan (terdokumentasi, terlatih, terevaluasi, dan tersedia via API). Untuk **Side Quest (≥ 4 intent)**, secara teknis memiliki 5 kelas dan dievaluasi tanpa data leakage, namun **ukuran dataset (54 sampel) belum memadai** untuk generalisasi yang baik pada data uji (akurasi 50%).
+
+### B. Audit RAG (`src/services/rag_service.py`)
+- **Vectorization:** `TfidfVectorizer` (vektor TF-IDF lokal, bukan neural embedding model).
+- **Vector Database:** **ChromaDB** (`CHROMADB_AVAILABLE: True`, `chromadb.Client()`, `hnsw:space="cosine"`), dengan fallback `InMemoryVectorStore` (`sklearn.metrics.pairwise.cosine_similarity`).
+- **Generation:** Terintegrasi dengan alur `whatsapp_service.py` / `GeminiSummaryLLMService` serta template deterministik.

@@ -7,7 +7,10 @@ UMKM ROKKUS Mardani Raya membutuhkan sistem pemantauan stok harian yang akurat u
 Aplikasi web manajemen stok terintegrasi dengan:
 - **Full-Stack Web (React + Express + PostgreSQL):** Pencatatan stok, transaksi masuk/keluar, dan dashboard.
 - **Machine Learning (FastAPI + scikit-learn):** Klasifikasi status stok & forecasting 7 hari ke depan.
-- **Generative AI (FastAPI + Gemini):** Ringkasan stok harian berbahasa Indonesia, analisis snapshot aktual, serta asisten chatbot inventaris dengan guardrails & deterministic fallback.
+- **Generative AI (`ai/genai/`):**
+  - **Model Generative AI (Aktif di Aplikasi Akhir):** `gemini-3.5-flash-lite` untuk Inventory Assistant Chatbot (`/api/v1/assistant/chat`) dan `gemini-3.8-flash` untuk Daily Stock Summary (`/api/v1/summary/daily`) & analisis snapshot (`/api/v1/summary/actual`), dilengkapi guardrails & deterministic fallback.
+  - **Model Intent Classification (Dikembangkan, Tidak Aktif di Aplikasi Akhir):** `TF-IDF + MultinomialNB` (5 kelas, 54 sampel, akurasi uji 50% pada split 75/25; terbatas oleh ukuran dataset).
+  - **RAG (Dikembangkan, Tidak Aktif di Aplikasi Akhir):** `TfidfVectorizer` + `ChromaDB` (`hnsw:space="cosine"`), sebelumnya untuk WhatsApp Chatbot.
 - **Notifikasi Telegram:** Peringatan otomatis saat stok berubah menjadi `MENIPIS` atau `HABIS`.
 
 ## 3. Hasil Pengujian & Keamanan

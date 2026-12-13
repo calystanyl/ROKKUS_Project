@@ -304,8 +304,10 @@ pytest ai/genai/tests/ -v
   - `test_endpoints.py`, `test_daily_summary.py`, `test_mock_inventory.py`, `test_mock_llm.py`, `test_prompt_builder.py` (28 tests).
 
 ### Laporan Perbandingan & Evaluasi Model
-Dokumentasi lengkap mengenai analisis model LLM, komparasi pendekatan Generative AI vs Deterministic Fallback, serta hasil evaluasi empiris live 12 skenario (`gemini-3.8-flash` vs `gemini-3.5-flash-lite`, dengan `gemini-2.5-flash` sebagai riwayat eksperimen `404 NOT_FOUND`) dapat dilihat pada:
-📄 [Laporan Perbandingan Model GenAI](reports/model_comparison.md) | 📊 [Data Hasil Evaluasi](reports/llm_eval_results.json)
+Dokumentasi lengkap mengenai analisis model LLM, komparasi pendekatan Generative AI vs Deterministic Fallback, hasil evaluasi empiris live 12 skenario (`gemini-3.8-flash` vs `gemini-3.5-flash-lite`, dengan `gemini-2.5-flash` sebagai riwayat eksperimen `404 NOT_FOUND`), serta audit **Intent Classification** (`TF-IDF + MultinomialNB`, 5 kelas, 54 sampel, akurasi uji 50% pada split 75/25 karena keterbatasan ukuran dataset) dan **RAG** (`TfidfVectorizer` + `ChromaDB` cosine similarity + Gemini, fallback `InMemoryVectorStore`) dapat dilihat pada:
+📄 [Laporan Perbandingan Model GenAI](reports/model_comparison.md) | 📊 [Data Hasil Evaluasi LLM](reports/llm_eval_results.json) | 📊 [Data Hasil Evaluasi Intent](reports/intent_eval_results.json)
+
+> **Catatan Cakupan:** WhatsApp Chatbot, Intent Classification, dan RAG merupakan hasil pengembangan modul yang **tidak digunakan** dalam aplikasi akhir ROKKUS (kendala administrasi aktivasi Meta WhatsApp Cloud API). Solusi akhir tetap menggunakan **Inventory Assistant Chatbot** (`/api/v1/assistant/chat`) dan **Notifikasi Telegram**.
 
 ---
 
