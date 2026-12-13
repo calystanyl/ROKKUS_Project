@@ -123,3 +123,11 @@ Memaksakan input teks percakapan bebas ke dalam model tabular stok 11 angka adal
 - Model klasifikasi stok Main Quest **tetap dipertahankan untuk tugas aslinya** (analisis dan prediksi stok toko).
 - Untuk perutean percakapan WhatsApp & Chatbot, modul GenAI membangun **Model AI Intent Classifier khusus teks (TF-IDF + Multinomial Naive Bayes)** yang dilatih pada ujaran percakapan UMKM ROKKUS.
 - Pendekatan ini menjaga integritas data, menghindari manipulasi buatan (*anti-fabrication*), dan memenuhi kebutuhan operasional sistem secara nyata.
+
+
+## Pembaruan Evaluasi Live Smoke Testing (`gemini-3.8-flash`)
+- **Hasil Live Smoke Test (3 Request Sintetis pada `/api/v1/assistant/chat`):**
+  1. Pertanyaan stok roti → **Berhasil** (`HTTP 200`, `provider: gemini-3.8-flash`, `fallback_applied: false`, `guardrail_status: passed`).
+  2. Pertanyaan barang menipis/habis → Server Gemini mengembalikan `504 DEADLINE_EXCEEDED`, ditangani aman oleh **deterministic fallback** (`HTTP 200`, `provider: deterministic_fallback`, `fallback_applied: true`).
+  3. Pertanyaan out-of-context → Ditolak oleh **guardrail** tanpa memanggil Gemini (`HTTP 200`, `guardrail_status: blocked_out_of_context`).
+- **Catatan:** `MockLLMService` dan `deterministic_fallback` bukan model LLM independen. Perbandingan empiris minimal dua model LLM independen dengan metrik yang sama masih menjadi *outstanding requirement*.

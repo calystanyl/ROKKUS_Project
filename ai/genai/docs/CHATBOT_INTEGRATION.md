@@ -26,8 +26,9 @@
 ```
 
 ## 3. Response Schema (`ChatResponse`)
-- **Normal:** `status: "success"`, `data.reply`, `data.suggested_actions`, `data.status_counts` (`empty`, `low`, `safe`, `total_items`), `data.meta` (`provider`, `fallback_applied`, `guardrail_status`, `data_source`).
-- **Fallback:** `data.meta.provider = "deterministic_fallback"`, `data.meta.fallback_applied = true`.
+- **Normal:** `status: "success"`, `data.reply`, `data.suggested_actions`, `data.status_counts` (`empty`, `low`, `safe`, `total_items`), `data.meta` (`provider`, `fallback_applied`, `guardrail_status`, `data_source`: `"request_inventory_data"` / `"mock_repository"` / `"unavailable"`).
+- **Fallback:** `data.meta.provider = "deterministic_fallback"`, `data.meta.fallback_applied = true` (aktif saat timeout, HTTP 429/503/504, atau pelanggaran guardrails).
+- **Guardrail Blocked:** `data.meta.guardrail_status = "blocked_out_of_context"` atau `"blocked_prompt_injection"`.
 - **Error:** `422` (input/stok tidak valid), `500` (pesan generik aman tanpa detail exception internal).
 
 ## 4. Environment Variables & Cara Menjalankan

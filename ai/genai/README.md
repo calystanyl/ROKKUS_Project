@@ -383,3 +383,10 @@ Chatbot WhatsApp (`WhatsAppAssistantService`) diuji menggunakan 10 pertanyaan di
 - **Perbedaan dengan `/api/v1/summary/daily`:**
   - `/api/v1/summary/daily` menerima payload stok harian (sintetis/operasional lengkap) dan menjalankan klasifikasi `EMPTY`/`LOW`/`SAFE` + integrasi ML (`ml_predictions` & `ml_forecasts`).
   - `/api/v1/summary/actual` khusus untuk snapshot data aktual bahan baku (`basis_data: "aktual"`, `is_synthetic: false`, `source: "ds_final_actual_dec2026"`), mempertahankan nilai `null` tanpa mengubahnya menjadi `0`, dan melewati prediksi ML ketika `status_prediksi == "TIDAK_DILAKUKAN_DATA_HISTORIS_TIDAK_CUKUP"`.
+
+
+## Pembaruan Inventory Assistant Chatbot & Pengujian Terbaru
+- **Endpoint Chatbot:** `POST /api/v1/assistant/chat` (terintegrasi Gemini `gemini-3.8-flash`, guardrails anti-halusinasi angka/entitas/prompt-injection, dan deterministic fallback).
+- **Mode Production:** Jika `ENVIRONMENT=production` dan `inventory_items` tidak dikirim (`None`) atau kosong (`[]`), chatbot tidak menggunakan `MockInventoryRepository` secara diam-diam (`data_source: "unavailable"`).
+- **Automated Testing Terbaru:** `pytest tests/ -q` → **145 passed, 0 failed, 0 skipped**.
+- **Panduan Integrasi Full-Stack:** Lihat [docs/CHATBOT_INTEGRATION.md](docs/CHATBOT_INTEGRATION.md).
