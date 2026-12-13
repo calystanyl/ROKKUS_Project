@@ -304,8 +304,8 @@ pytest ai/genai/tests/ -v
   - `test_endpoints.py`, `test_daily_summary.py`, `test_mock_inventory.py`, `test_mock_llm.py`, `test_prompt_builder.py` (28 tests).
 
 ### Laporan Perbandingan & Evaluasi Model
-Dokumentasi lengkap mengenai analisis model LLM, komparasi pendekatan Generative AI vs Deterministic Fallback, serta status evaluasi model dapat dilihat pada:
-📄 [Laporan Perbandingan Model GenAI](reports/model_comparison.md)
+Dokumentasi lengkap mengenai analisis model LLM, komparasi pendekatan Generative AI vs Deterministic Fallback, serta hasil evaluasi empiris live 12 skenario (`gemini-3.8-flash` vs `gemini-3.5-flash-lite`, dengan `gemini-2.5-flash` sebagai riwayat eksperimen `404 NOT_FOUND`) dapat dilihat pada:
+📄 [Laporan Perbandingan Model GenAI](reports/model_comparison.md) | 📊 [Data Hasil Evaluasi](reports/llm_eval_results.json)
 
 ---
 

@@ -11,7 +11,7 @@ Aplikasi web manajemen stok terintegrasi dengan:
 - **Notifikasi Telegram:** Peringatan otomatis saat stok berubah menjadi `MENIPIS` atau `HABIS`.
 
 ## 3. Hasil Pengujian & Keamanan
-- **GenAI:** 145 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
+- **GenAI:** 152 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
 - **ML:** 96 passed, 0 failed, 0 skipped (`pytest -q`).
 - **Backend Alert:** 11 passed, 0 failed, 0 skipped (`node --test`).
 - **Frontend Build:** `vite build` berhasil.
@@ -19,5 +19,5 @@ Aplikasi web manajemen stok terintegrasi dengan:
 
 ## 4. Keterbatasan & Pengembangan Lanjutan
 - Integrasi UI widget chatbot pada Frontend dan proxy JWT pada Backend.
-- Perbandingan empiris minimal dua model LLM independen pada modul GenAI.
+- Evaluasi empiris 12 skenario telah dijalankan (`gemini-3.8-flash` vs `gemini-3.5-flash-lite`; `gemini-2.5-flash` dicatat sebagai riwayat gagal `404 NOT_FOUND`). `gemini-3.5-flash-lite` mencatat API success 10/10, tanpa fallback 10/10, akurasi 9/10 automated (10/10 manual review), dan latensi rata-rata 0.55 detik.
 - Pengumpulan data transaksi aktual berkelanjutan untuk pelatihan ulang model ML pada data produksi.

@@ -92,7 +92,8 @@ flowchart LR
 ---
 
 ## J. Testing and Evaluation
-- **GenAI (`ai/genai/`):** `pytest tests/ -q` → **145 passed, 0 failed, 0 skipped**.
+- **GenAI (`ai/genai/`):** `pytest tests/ -q` → **152 passed, 0 failed, 0 skipped**.
+- **Evaluasi Empiris LLM (`ai/genai/reports/model_comparison.md`):** Perbandingan live 12 skenario antara `gemini-3.8-flash` (API success 7/10, tanpa fallback 5/10, akurasi LLM 3/5 = 60%, latensi rata-rata 18.80 dtk) dan `gemini-3.5-flash-lite` (API success 10/10, tanpa fallback 10/10, akurasi LLM 9/10 = 90%, latensi rata-rata 0.55 dtk); `gemini-2.5-flash` dicatat sebagai riwayat eksperimen gagal (`404 NOT_FOUND`).
 - **ML (`ai/ml/`):** `python -m pytest -q` → **96 passed, 0 failed, 0 skipped**.
 - **Backend (`backend/`):** `node --test backend/tests/telegramAlertService.test.js backend/tests/whatsappAlertService.test.js` → **11 passed, 0 failed, 0 skipped**.
 - **Frontend (`frontend/`):** `npm run build` (`vite build`) → **BERHASIL**.
