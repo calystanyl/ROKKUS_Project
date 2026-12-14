@@ -14,7 +14,8 @@ Aplikasi web manajemen stok terintegrasi dengan:
 - **Notifikasi Telegram:** Peringatan otomatis saat stok berubah menjadi `MENIPIS` atau `HABIS`.
 
 ## 3. Hasil Pengujian & Keamanan
-- **GenAI:** 152 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
+- **GenAI:** 163 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
+- **Machine Learning:** 102 passed, 0 failed (`pytest -q`).
 - **ML:** 96 passed, 0 failed, 0 skipped (`pytest -q`).
 - **Backend Alert:** 11 passed, 0 failed, 0 skipped (`node --test`).
 - **Frontend Build:** `vite build` berhasil.
