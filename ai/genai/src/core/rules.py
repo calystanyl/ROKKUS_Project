@@ -63,25 +63,16 @@ STOCK_STATUS_DESCRIPTIONS = {
 
 
 def evaluate_stock_status(current_stock: float, minimum_stock: float = 0.0) -> StockStatus:
-    """Mengevaluasi dan menentukan status stok secara deterministik.
+    """Mengevaluasi status stok berdasarkan current_stock dan minimum_stock tiap barang.
 
-    Menggunakan threshold absolut tetap yang diselaraskan dengan dataset
-    Data Science ROKKUS (origin/main).
-
-    Args:
-        current_stock: Jumlah stok saat ini (harus non-negatif, >= 0).
-        minimum_stock: Disediakan untuk kompatibilitas kontrak API dan integrasi
-            masa depan (misalnya fitur model ML). Saat ini TIDAK digunakan untuk
-            menentukan status — status ditentukan oleh threshold absolut:
-            0 → EMPTY, 1–5 → LOW, >5 → SAFE.
-
-    Returns:
-        StockStatus: Nilai status EMPTY, LOW, atau SAFE.
+    Aturan:
+    - current_stock <= 0 -> EMPTY (HABIS)
+    - 0 < current_stock <= minimum_stock -> LOW (MENIPIS)
+    - current_stock > minimum_stock -> SAFE (AMAN)
     """
     if current_stock <= STOCK_THRESHOLD_EMPTY:
         return StockStatus.EMPTY
-    elif current_stock <= STOCK_THRESHOLD_LOW:
+    if minimum_stock > 0 and current_stock <= minimum_stock:
         return StockStatus.LOW
-    else:
-        return StockStatus.SAFE
+    return StockStatus.SAFE
 
