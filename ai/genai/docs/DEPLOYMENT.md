@@ -108,4 +108,6 @@ const genaiClient = axios.create({
 ## 7. Kebutuhan Resource & Checklist
 
 - **Minimum Resource:** 0.5 vCPU, **512 MB RAM** (cukup dengan `requirements-production.txt` tanpa `chromadb`), 500 MB storage.
-- **Checklist:** `ENVIRONMENT=production` aktif, `INTERNAL_API_KEY` terisi, `ALLOWED_ORIGINS` tanpa `*`, `ML_MOCK_MODE=false`, `ML_API_URL` mengarah ke ML online, `/docs` nonaktif di production, dan `/api/v1/health` mengembalikan `200 OK`.
+- **Checklist:** `ENVIRONMENT=production` aktif, `INTERNAL_API_KEY` terisi, `ALLOWED_ORIGINS` tanpa `*`, `ML_MOCK_MODE=false`, `ML_API_URL` mengarah ke ML online (legacy fallback: `ML_SERVICE_URL`), `/docs` nonaktif di production, dan `/api/v1/health` mengembalikan `200 OK`.
+- **Persyaratan Payload ML (`/api/v1/summary/daily`):** Agar item diproses oleh ML (`/ml/predict-status` & `/ml/forecast-stock`), item harus memiliki `category` yang valid (mis. `roti_kukus`), `minimum_stock > 0`, serta histori 7 hari (`avg_keluar_7h`, `total_masuk_7h`, `total_keluar_7h`).
+- **Status Verifikasi Lokal Production:** Integrasi GenAI → ML telah terverifikasi pada environment production lokal terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`): token ML valid menghasilkan `HTTP 200` (`ml_predictions=1`, `ml_forecasts=1`), sedangkan token ML salah menghasilkan `HTTP 401` di ML dan `HTTP 200` fallback di GenAI. Cloud deployment dan live Gemini production belum dijalankan.
