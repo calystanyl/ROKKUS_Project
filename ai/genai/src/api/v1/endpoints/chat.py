@@ -4,6 +4,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from ....core.config import settings
+from ....core.security import verify_internal_api_key
 from ....repositories.mock_inventory import MockInventoryRepository
 from ....services.assistant_service import AssistantService
 from ....services.gemini_summary_llm import GeminiSummaryLLMService
@@ -45,6 +46,7 @@ def get_assistant_service() -> AssistantService:
     "/chat",
     response_model=ChatResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_internal_api_key)],
     summary="Interaksi percakapan dengan AI Inventory Assistant",
     description=(
         "Menerima pertanyaan seputar stok operasional UMKM ROKKUS dan mengembalikan "

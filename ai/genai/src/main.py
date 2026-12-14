@@ -5,6 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api.v1.router import api_router
 from .core.config import settings
+from .core.security import get_allowed_origins, is_production
+
+_prod = is_production()
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -13,15 +16,15 @@ app = FastAPI(
         "API Layanan AI Inventory Assistant untuk UMKM ROKKUS Mardani Raya. "
         "Menyediakan endpoint analisis stok, rekomendasi restock harian, dan ringkasan inventaris."
     ),
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    docs_url=None if _prod else "/docs",
+    redoc_url=None if _prod else "/redoc",
+    openapi_url=None if _prod else "/openapi.json",
 )
 
-# Konfigurasi CORS agar frontend (React/Vite/Next) dapat mengakses API
+# Konfigurasi CORS (tanpa wildcard pada production)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Pada production dapat dibatasi ke domain frontend
+    allow_origins=get_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

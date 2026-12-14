@@ -8,7 +8,9 @@ Menyediakan:
 
 import hmac
 import hashlib
-from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+
+from ....core.security import require_whatsapp_enabled
 from typing import Optional, Dict, Any
 
 from ....schemas.rag_whatsapp import (
@@ -16,12 +18,25 @@ from ....schemas.rag_whatsapp import (
     WhatsAppIncomingMessage,
     WhatsAppResponseMessage
 )
-from ....services.whatsapp_service import WhatsAppAssistantService
+# Lazy import WhatsAppAssistantService di get_whatsapp_service() agar tidak memuat numpy/sklearn/chromadb saat startup production
 
-router = APIRouter(prefix="/whatsapp", tags=["WhatsApp Assistant & Webhook"])
+router = APIRouter(
+    prefix="/whatsapp",
+    tags=["WhatsApp Assistant & Webhook"],
+    dependencies=[Depends(require_whatsapp_enabled)],
+)
 
-# Singleton service instance
-_whatsapp_service = WhatsAppAssistantService()
+# Lazy-initialized singleton service instance
+_whatsapp_service = None
+
+
+def get_whatsapp_service():
+    """Mengembalikan singleton WhatsAppAssistantService secara lazy."""
+    global _whatsapp_service
+    if _whatsapp_service is None:
+        from ....services.whatsapp_service import WhatsAppAssistantService
+        _whatsapp_service = WhatsAppAssistantService()
+    return _whatsapp_service
 VERIFY_TOKEN_DEFAULT = "rokkus_webhook_verify_token_2026"
 APP_SECRET_DEFAULT = "rokkus_meta_app_secret_test_key_2026"
 
@@ -104,7 +119,7 @@ async def handle_whatsapp_webhook(
         sender_name = contacts[0].get("profile", {}).get("name", "Pelanggan") if contacts else "Pelanggan"
 
         # Cek deduplikasi pesan
-        if _whatsapp_service.is_message_duplicate(msg_id):
+        if get_whatsapp_service().is_message_duplicate(msg_id):
             return {"status": "duplicate_skipped", "message_id": msg_id}
 
         incoming = WhatsAppIncomingMessage(
@@ -114,7 +129,7 @@ async def handle_whatsapp_webhook(
             text=msg_text
         )
 
-        response = await _whatsapp_service.process_incoming_message(incoming)
+        response = await get_whatsapp_service().process_incoming_message(incoming)
         return {
             "status": "success",
             "message_id": msg_id,
@@ -133,7 +148,7 @@ async def handle_whatsapp_webhook(
 )
 async def simulate_whatsapp_chat(incoming: WhatsAppIncomingMessage) -> WhatsAppResponseMessage:
     """Mensimulasikan respons asisten terhadap pesan pelanggan."""
-    if _whatsapp_service.is_message_duplicate(incoming.message_id):
+    if get_whatsapp_service().is_message_duplicate(incoming.message_id):
         return WhatsAppResponseMessage(
             reply_text="[Deduplikasi] Pesan ini sudah pernah diproses sebelumnya.",
             detected_intent=IntentType.OUT_OF_CONTEXT,
@@ -141,4 +156,4 @@ async def simulate_whatsapp_chat(incoming: WhatsAppIncomingMessage) -> WhatsAppR
             action_taken="duplicate_skipped"
         )
 
-    return await _whatsapp_service.process_incoming_message(incoming)
+    return await get_whatsapp_service().process_incoming_message(incoming)

@@ -208,6 +208,7 @@ def test_chatbot_gemini_init_failure_in_production_uses_deterministic_fallback(m
     from src.api.v1.endpoints import chat as chat_ep
 
     monkeypatch.setattr(chat_ep.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(chat_ep.settings, "INTERNAL_API_KEY", "test-internal-key")
     monkeypatch.setattr(chat_ep.settings, "LLM_PROVIDER", "gemini")
     monkeypatch.setattr(chat_ep.settings, "GEMINI_API_KEY", "dummy-key")
 
@@ -222,7 +223,11 @@ def test_chatbot_gemini_init_failure_in_production_uses_deterministic_fallback(m
     app.dependency_overrides[get_assistant_service] = lambda: svc
     try:
         client = TestClient(app)
-        r = client.post("/api/v1/assistant/chat", json={"message": "Berapa stok roti?"})
+        r = client.post(
+            "/api/v1/assistant/chat",
+            json={"message": "Berapa stok roti?"},
+            headers={"X-Internal-API-Key": "test-internal-key"},
+        )
         assert r.status_code == 200
         assert r.json()["data"]["meta"]["provider"] == "deterministic_fallback"
         assert r.json()["data"]["meta"]["data_source"] == "unavailable"

@@ -36,6 +36,12 @@ try:
         GEMINI_CHATBOT_MODEL_NAME: str | None = None
         GEMINI_TIMEOUT_SECONDS: float = 10.0
 
+        # Konfigurasi Keamanan & Deployment
+        INTERNAL_API_KEY: str | None = None
+        ML_INTERNAL_API_KEY: str | None = None
+        ALLOWED_ORIGINS: str = "http://localhost:5000,http://localhost:5173"
+        WHATSAPP_ENABLED: bool | None = None
+
 except ImportError:  # pragma: no cover
     # Fallback jika pydantic-settings belum terinstal
     class Settings:  # type: ignore[no-redef]
@@ -53,6 +59,14 @@ except ImportError:  # pragma: no cover
         GEMINI_MODEL_NAME: str = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
         GEMINI_CHATBOT_MODEL_NAME: str | None = os.getenv("GEMINI_CHATBOT_MODEL_NAME", None)
         GEMINI_TIMEOUT_SECONDS: float = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "10.0"))
+        INTERNAL_API_KEY: str | None = os.getenv("INTERNAL_API_KEY", None)
+        ML_INTERNAL_API_KEY: str | None = os.getenv("ML_INTERNAL_API_KEY", None)
+        ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "http://localhost:5000,http://localhost:5173")
+        WHATSAPP_ENABLED: bool | None = (
+            os.getenv("WHATSAPP_ENABLED").lower() == "true"
+            if os.getenv("WHATSAPP_ENABLED") is not None
+            else None
+        )
 
 
 settings = Settings()

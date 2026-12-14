@@ -293,7 +293,7 @@ Pengujian otomatis dijalankan secara berkala menggunakan pytest:
 pytest ai/genai/tests/ -v
 ```
 **Status Pengujian Terkini**:
-- **Total Tests**: **152 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking).
+- **Total Tests**: **163 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking).
 - **Cakupan Pengujian**:
   - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE.
   - `test_ds_adapter.py` & `test_actual_analysis.py`: Validasi adapter dataset DS & analisis snapshot aktual.
