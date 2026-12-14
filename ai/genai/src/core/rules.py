@@ -51,13 +51,13 @@ class StockStatus(str, Enum):
 
 STOCK_STATUS_DESCRIPTIONS = {
     StockStatus.EMPTY: (
-        "Stok habis (current_stock == 0). Butuh pengadaan ulang darurat segera."
+        "Stok habis (current_stock <= 0). Butuh pengadaan ulang darurat segera."
     ),
     StockStatus.LOW: (
-        "Stok menipis (0 < current_stock <= 5). Jadwalkan restock dan pantau pergerakan harian."
+        "Stok menipis (0 < current_stock <= minimum_stock). Jadwalkan restock dan pantau pergerakan harian."
     ),
     StockStatus.SAFE: (
-        "Stok aman (current_stock > 5). Pertahankan rotasi FIFO dan pencatatan rutin."
+        "Stok aman (current_stock > minimum_stock). Pertahankan rotasi FIFO dan pencatatan rutin."
     ),
 }
 

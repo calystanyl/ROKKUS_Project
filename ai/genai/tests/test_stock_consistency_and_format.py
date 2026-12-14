@@ -72,6 +72,9 @@ class TestConsistencyAndFormatAcrossEndpoints:
         assert s_counts["low"] == 1
         assert s_counts["empty"] == 1
         assert s_counts["safe"] == 0
+        s_desc = summary_resp.json()["data"]["items"][0]["status_description"]
+        assert "<= 5" not in s_desc
+        assert "minimum_stock" in s_desc
 
         chat_resp = client.post(
             "/api/v1/assistant/chat",
