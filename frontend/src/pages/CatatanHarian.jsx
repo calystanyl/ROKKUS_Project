@@ -36,6 +36,7 @@ import {
 
 const createEmptyForm = (dateStr) => ({
   date: dateStr,
+  rotiTerjual: '',
   stokBahanTerhitung: COUNTABLE_INGREDIENT_PRESETS.map((nama) => ({
     nama,
     sisa: '',
@@ -139,8 +140,12 @@ export default function CatatanHarian() {
       if (existing) {
         loadNoteIntoForm(existing);
       } else {
+        const targetDate = paramDate <= todayStr ? paramDate : todayStr;
         setEditingDate(null);
-        setForm(createEmptyForm(paramDate <= todayStr ? paramDate : todayStr));
+        setForm({
+          ...createEmptyForm(targetDate),
+          rotiTerjual: targetDate === todayStr ? '' : String(getKeluarQtyForDate(targetDate)),
+        });
         setFieldErrors({});
         setCopiedHighlight(false);
       }
@@ -173,17 +178,32 @@ export default function CatatanHarian() {
     return map;
   }, [suggestions.expenses]);
 
+  const isTodaySelected = form.date === todayStr;
+
+  const getKeluarQtyForDate = (targetDate) => {
+    return transactions
+      .filter((t) => t.type === 'keluar' && !t.isTopping && t.date === targetDate)
+      .reduce((sum, t) => sum + (Number(t.totalQty) || 0), 0);
+  };
+
   // Roti Terjual otomatis dari transaksi Barang Keluar pada tanggal terpilih
   const dateKeluarQty = useMemo(() => {
-    return transactions
-      .filter((t) => t.type === 'keluar' && t.date === form.date)
-      .reduce((sum, t) => sum + (Number(t.totalQty) || 0), 0);
+    return getKeluarQtyForDate(form.date);
   }, [transactions, form.date]);
 
-  // Live metrics calculation using automatic Roti Terjual from transactions
+  const effectiveRotiTerjual = useMemo(() => {
+    if (isTodaySelected) return dateKeluarQty;
+    if (form.rotiTerjual === '' || form.rotiTerjual === null || form.rotiTerjual === undefined) {
+      return dateKeluarQty;
+    }
+    const parsed = Number(form.rotiTerjual);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }, [isTodaySelected, form.rotiTerjual, dateKeluarQty]);
+
+  // Live metrics calculation using automatic (today) or manual (other dates) Roti Terjual
   const liveMetrics = useMemo(() => {
     return computeNoteMetrics({
-      rotiTerjual: dateKeluarQty,
+      rotiTerjual: effectiveRotiTerjual,
       pengeluaran: form.pengeluaran.map((e) => ({
         ...e,
         nominal: Number(e.nominal) || 0,
@@ -192,7 +212,7 @@ export default function CatatanHarian() {
       modalKembalianAwal: Number(form.modalKembalianAwal) || 0,
       transfer: Number(form.transfer) || 0,
     });
-  }, [form, dateKeluarQty]);
+  }, [form, effectiveRotiTerjual]);
 
   const loadNoteIntoForm = (note) => {
     if (!note) return;
@@ -202,6 +222,10 @@ export default function CatatanHarian() {
     setServerError('');
     setForm({
       date: note.date,
+      rotiTerjual:
+        note.rotiTerjual !== undefined && note.rotiTerjual !== null
+          ? String(Number(note.rotiTerjual))
+          : String(getKeluarQtyForDate(note.date)),
       stokBahanTerhitung:
         note.stokBahanTerhitung && note.stokBahanTerhitung.length > 0
           ? note.stokBahanTerhitung.map((r) => ({
@@ -232,7 +256,10 @@ export default function CatatanHarian() {
     setCopiedHighlight(false);
     setFieldErrors({});
     setServerError('');
-    setForm(createEmptyForm(targetDate));
+    setForm({
+      ...createEmptyForm(targetDate),
+      rotiTerjual: targetDate === todayStr ? '' : String(getKeluarQtyForDate(targetDate)),
+    });
     formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -314,6 +341,13 @@ export default function CatatanHarian() {
       errors.date = 'Catatan untuk tanggal ini sudah ada. Buka untuk mengubah.';
     }
 
+    if (!isTodaySelected) {
+      const soldVal = form.rotiTerjual === '' ? dateKeluarQty : Number(form.rotiTerjual);
+      if (!Number.isInteger(soldVal) || soldVal < 0) {
+        errors.rotiTerjual = 'Total barang keluar wajib berupa bilangan bulat (>= 0).';
+      }
+    }
+
     // Stok Bahan Terhitung validation
     const ingErrors = {};
     form.stokBahanTerhitung.forEach((row, idx) => {
@@ -387,6 +421,7 @@ export default function CatatanHarian() {
 
     const payload = {
       date: form.date,
+      ...(isTodaySelected ? {} : { rotiTerjual: effectiveRotiTerjual }),
       stokBahanTerhitung: form.stokBahanTerhitung
         .filter((r) => r.nama.trim())
         .map((r) => ({
@@ -611,8 +646,18 @@ export default function CatatanHarian() {
                   max={todayStr}
                   disabled={Boolean(editingDate)}
                   onChange={(e) => {
-                    setForm((prev) => ({ ...prev, date: e.target.value }));
-                    setFieldErrors((prev) => ({ ...prev, date: undefined }));
+                    const nextDate = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      date: nextDate,
+                      rotiTerjual:
+                        nextDate === todayStr ? '' : String(getKeluarQtyForDate(nextDate)),
+                    }));
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      date: undefined,
+                      rotiTerjual: undefined,
+                    }));
                   }}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-light disabled:bg-slate-100 ${
                     fieldErrors.date ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50/50'
@@ -638,26 +683,63 @@ export default function CatatanHarian() {
                 )}
               </div>
 
-              {/* Read-only automatic Roti Terjual summary chip */}
-              <div>
-                <span className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Roti Terjual (Otomatis dari Transaksi)
-                </span>
-                <div className="px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-emerald-900">
-                    <ShoppingBag className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span className="text-xs font-semibold">
-                      Total Barang Keluar pada {formatDateIndo(form.date)}
+              {/* Roti Terjual: Otomatis untuk hari ini, Manual untuk tanggal selain hari ini */}
+              {isTodaySelected ? (
+                <div>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Roti Terjual (Otomatis dari Transaksi)
+                  </span>
+                  <div className="px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-emerald-900">
+                      <ShoppingBag className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span className="text-xs font-semibold">
+                        Total Barang Keluar pada {formatDateIndo(form.date)}
+                      </span>
+                    </div>
+                    <span className="text-base font-black text-emerald-800 tabular-nums shrink-0">
+                      {dateKeluarQty} pcs
                     </span>
                   </div>
-                  <span className="text-base font-black text-emerald-800 tabular-nums shrink-0">
-                    {dateKeluarQty} pcs
-                  </span>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Diambil otomatis dari menu Catat Transaksi sehingga tidak perlu diinput ulang.
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Diambil otomatis dari menu Catat Transaksi sehingga tidak perlu diinput ulang.
-                </p>
-              </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Roti Terjual / Total Barang Keluar (Manual)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.rotiTerjual}
+                      onChange={(e) => {
+                        setForm((prev) => ({ ...prev, rotiTerjual: e.target.value }));
+                        setFieldErrors((prev) => ({ ...prev, rotiTerjual: undefined }));
+                      }}
+                      placeholder="Contoh: 102"
+                      className={`w-full px-3.5 pr-12 py-2.5 rounded-xl border text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-light ${
+                        fieldErrors.rotiTerjual
+                          ? 'border-red-400 bg-red-50/30'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                      pcs
+                    </span>
+                  </div>
+                  {fieldErrors.rotiTerjual && (
+                    <p className="text-xs text-red-600 font-medium mt-1">
+                      {fieldErrors.rotiTerjual}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Tanggal selain hari ini dapat diisi atau diubah secara manual (nilai awal diambil dari catatan/transaksi tanggal terkait).
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* 2. Setoran Pembayaran */}

@@ -100,6 +100,7 @@ export default function KeuanganRekapBulanan() {
   const monthLabel = formatMonthYearIndo(selectedMonth);
   const recordedRows = (data?.dailyRows || []).filter((r) => r.hasNote);
   const hasRecordedDays = recordedRows.length > 0;
+  const stockRecaps = Array.isArray(data?.stockRecaps) ? data.stockRecaps : [];
 
   return (
     <div className="space-y-6 pb-12">
@@ -501,6 +502,85 @@ export default function KeuanganRekapBulanan() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Rekap Stok & Analisis Bahan Baku Bulanan (monthly_stock_recaps) */}
+      {stockRecaps.length > 0 && (
+        <div className="print-container bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800">
+                Rekap Stok & Analisis Bahan Baku ({monthLabel})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Data rekapitulasi stok bahan baku terintegrasi dari analisis Data Science ({stockRecaps.length} item).
+              </p>
+            </div>
+            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-brand-cream text-brand-dark self-start sm:self-auto">
+              Basis: {stockRecaps[0]?.tipeData === 'AKTUAL' ? 'Aktual UMKM' : 'Dataset Historis'}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-100">
+            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="bg-brand-creamLight border-b border-slate-100 text-slate-600 font-bold text-xs uppercase tracking-wider">
+                  <th className="py-3 px-4">Bahan Baku</th>
+                  <th className="py-3 px-4 text-right">Stok Awal</th>
+                  <th className="py-3 px-4 text-right">Masuk</th>
+                  <th className="py-3 px-4 text-right">Keluar</th>
+                  <th className="py-3 px-4 text-right">Stok Akhir</th>
+                  <th className="py-3 px-4 text-right">Min / Buffer</th>
+                  <th className="py-3 px-4">Status Analisis</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {stockRecaps.map((rec) => {
+                  const fmtVal = (v) =>
+                    v !== null && v !== undefined ? `${Number(v)} ${rec.satuan}` : '-';
+                  const rawStatus = rec.statusAnalisis || rec.statusStok || '-';
+                  const humanStatus = rawStatus.replace(/_/g, ' ');
+                  return (
+                    <tr key={`${rec.periodeBulan}-${rec.kodeBahanBaku}`} className="hover:bg-slate-50/80">
+                      <td className="py-2.5 px-4 font-bold text-slate-900">
+                        <div>{rec.namaBahanBaku}</div>
+                        {rec.catatan && (
+                          <p className="text-[11px] font-normal text-slate-400 line-clamp-1 mt-0.5">
+                            {rec.catatan}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        {fmtVal(rec.stokAwal)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
+                        {fmtVal(rec.totalMasuk)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-semibold text-amber-700 tabular-nums whitespace-nowrap">
+                        {fmtVal(rec.totalKeluar)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-black text-slate-900 tabular-nums whitespace-nowrap">
+                        {fmtVal(rec.stokAkhir)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-slate-600 tabular-nums whitespace-nowrap">
+                        {rec.stokMinimum !== null && rec.stokMinimum !== undefined
+                          ? `Min ${Number(rec.stokMinimum)} ${rec.satuan}`
+                          : rec.cadangan !== null && rec.cadangan !== undefined
+                          ? `+${Number(rec.cadangan)} ${rec.satuan}`
+                          : '-'}
+                      </td>
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                          {humanStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

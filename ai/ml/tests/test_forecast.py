@@ -1,137 +1,137 @@
-"""Tests for the forecasting module (src/forecast.py) and the /ml/forecast-stock endpoint.
-These tests run against the real data in sample_data/stok_harian.csv.
-"""
+"""Unit tests untuk pipeline forecasting terbaru (dataset resmi ROKKUS)."""
 
-import pathlib
+import hashlib
 import json
-import pandas as pd
+from pathlib import Path
+
+import joblib
 import pytest
-from fastapi.testclient import TestClient
 import yaml
 
-from src import forecast as f_mod
-from src.api import app
+from src.forecast import (
+    ALL_FEATURES,
+    reconstruct_daily_stock,
+    build_forecast_features,
+    train_and_evaluate_forecast,
+    predict_future_stock,
+)
 
-client = TestClient(app)
-
-# Helper to load config
-
-def load_config():
-    cfg_path = pathlib.Path(__file__).parents[1] / "configs" / "config.yaml"
-    with open(cfg_path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
-
-
-cfg = load_config()
-
-def test_target_creation_horizon_1():
-    df = f_mod._load_data()
-    X, y, _ = f_mod._preprocess(df.copy(), cfg, horizon=1)
-    # Choose a SKU with at least two dates
-    sku = df['id_barang'].value_counts().idxmax()
-    sub = df[df['id_barang'] == sku].sort_values('tanggal')
-    if len(sub) < 2:
-        pytest.skip('SKU does not have enough rows')
-    origin_date = sub.iloc[0]['tanggal']
-    target_date = origin_date + pd.Timedelta(days=1)
-    future_row = df[(df['id_barang'] == sku) & (df['tanggal'] == target_date)]
-    if future_row.empty:
-        # future date missing means target was dropped
-        assert target_date not in X.index
-    else:
-        # locate the row in X corresponding to the origin date
-        idx = X[(X[cfg['data']['kolom']['id_barang']] == sku) & (X[cfg['data']['kolom']['tanggal']] == origin_date)].index[0]
-        target_val = y.loc[idx]
-        assert target_val == future_row.iloc[0]['stok_akhir']
-
-def test_target_creation_horizon_3():
-    df = f_mod._load_data()
-    X, y, _ = f_mod._preprocess(df.copy(), cfg, horizon=3)
-    for idx, row in X.iterrows():
-        sku = row[cfg['data']['kolom']['id_barang']]
-        date = row[cfg['data']['kolom']['tanggal']]
-        exists = not df[(df['id_barang'] == sku) & (df['tanggal'] == date + pd.Timedelta(days=3))].empty
-        assert exists
-
-def test_no_leakage_features():
-    # Load raw data and run full preprocessing (clean + engineer)
-    df_raw = f_mod._load_data()
-    # _preprocess returns X, y, feature_names. X already includes engineered features.
-    X, _, feature_names = f_mod._preprocess(df_raw.copy(), cfg, horizon=1)
-    # Verify that all configured numeric features are present after engineering.
-    numeric = cfg['features']['numerik']
-    for col in numeric:
-        assert col in X.columns, f"Numeric feature {col} missing after engineering"
-    # Ensure metadata columns are not part of the model feature list.
-    for meta in ['tanggal', 'target_date', 'future_stock']:
-        assert meta not in feature_names, f"Metadata column {meta} should not be a model feature"
+CONFIG_PATH = Path(__file__).parent.parent / "configs" / "config.yaml"
+MODELS_DIR = Path(__file__).parent.parent / "models"
 
 
+def test_reconstruct_daily_stock_shape_and_non_negative():
+    df = reconstruct_daily_stock()
+    assert not df.empty
+    assert df["product_id"].nunique() == 29
+    assert (df["stok_saat_ini"] >= 0).all()
 
-def test_train_and_load_model(tmp_path, monkeypatch):
-    model = f_mod.train_forecast_model(horizon=7)
-    assert model is not None
-    model_path = tmp_path / "tmp_forecast.joblib"
-    import joblib
-    joblib.dump(model, model_path)
-    monkeypatch.setattr(f_mod, "_FORECAST_MODEL_PATH", model_path)
-    loaded = f_mod.load_forecast_model()
-    assert isinstance(loaded, type(model))
 
-def test_predict_future_stock_logic(monkeypatch):
-    item = {
-        "id_barang": "PR001",
-        "nama_barang": "Lotus Biscoff",
-        "batas_minimum": 5.0,
-        "stok_saat_ini": 10.0,
-        "barang_masuk": 2.0,
-        "barang_keluar": 1.0,
-        "avg_keluar_7h": 1.0,
-        "total_masuk_7h": 14.0,
-        "total_keluar_7h": 7.0,
-        "kategori": "Roti Manis",
-        "rasa": "Lotus Biscoff",
-    }
-    # Patch model.predict to return fixed values
-    class DummyModel:
-        def __init__(self, val):
-            self.val = val
-        def predict(self, X):
-            return [self.val]
-    for stock, expected in [(-2, "habis"), (0, "habis"), (4, "menipis"), (6, "aman")]:
-        dummy = DummyModel(stock)
-        pred = f_mod.predict_future_stock(item, horizon=1, model=dummy, cfg=cfg)
-        assert pred["predicted_status"] == expected
+def test_build_forecast_features_no_nulls():
+    df_daily = reconstruct_daily_stock()
+    df_feat, y = build_forecast_features(df_daily)
+    assert len(df_feat) == len(y)
+    assert not y.isna().any()
 
-def test_endpoint_forecast_success():
-    payload = {
-        "items": [
-            {
-                "id_barang": "PR001",
-                "nama_barang": "Lotus Biscoff",
-                "batas_minimum": 5.0,
-                "stok_saat_ini": 10.0,
-                "barang_masuk": 2.0,
-                "barang_keluar": 1.0,
-                "avg_keluar_7h": 1.0,
-                "total_masuk_7h": 14.0,
-                "total_keluar_7h": 7.0,
-                "kategori": "Roti Manis",
-                "rasa": "Lotus Biscoff",
-            }
-        ],
-        "horizon_days": 7,
-    }
-    resp = client.post("/ml/forecast-stock", json=payload)
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["total_items"] == 1
-    result = data["results"][0]
-    assert result["id_barang"] == "PR001"
-    assert "predicted_stock" in result
-    assert result["predicted_status"] in ["aman", "menipis", "habis"]
 
-def test_endpoint_invalid_horizon():
-    payload = {"items": [], "horizon_days": 3}
-    resp = client.post("/ml/forecast-stock", json=payload)
-    assert resp.status_code in (400, 422)
+PROD_FILES = [
+    MODELS_DIR / "forecast_model.joblib",
+    MODELS_DIR / "forecast_metadata.json",
+    MODELS_DIR / "best_model.joblib",
+    MODELS_DIR / "metadata.json",
+]
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_train_and_evaluate_forecast_beats_baseline(tmp_path):
+    meta = train_and_evaluate_forecast(
+        model_path=tmp_path / "forecast_model.joblib",
+        meta_path=tmp_path / "forecast_metadata.json",
+    )
+    res = {r["model"]: r for r in meta["results"]}
+    assert res["GradientBoostingRegressor"]["mae"] < res["NaiveForecast"]["mae"]
+    assert res["GradientBoostingRegressor"]["rmse"] < res["NaiveForecast"]["rmse"]
+    assert (tmp_path / "forecast_model.joblib").exists()
+    assert (tmp_path / "forecast_metadata.json").exists()
+
+
+def test_training_does_not_overwrite_production_models(tmp_path):
+    existing = [p for p in PROD_FILES if p.exists()]
+    before = {p: _sha256(p) for p in existing}
+    train_and_evaluate_forecast(
+        model_path=tmp_path / "m.joblib", meta_path=tmp_path / "m.json"
+    )
+    after = {p: _sha256(p) for p in existing}
+    assert before == after
+
+
+def test_forecast_metadata_is_complete(tmp_path):
+    meta_path = tmp_path / "meta.json"
+    train_and_evaluate_forecast(
+        model_path=tmp_path / "m.joblib", meta_path=meta_path
+    )
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    for key in (
+        "dataset_sumber", "dataset_pendukung", "jumlah_transaksi", "jumlah_sku",
+        "rentang_tanggal", "features", "target", "chronological_split",
+        "best_ml_model", "results", "asumsi", "keterbatasan",
+    ):
+        assert key in meta, key
+    assert meta["features"] == ALL_FEATURES
+    assert meta["dataset_sumber"].endswith("transaksi_stok.csv")
+    assert meta["jumlah_sku"] == 29
+    assert meta["jumlah_transaksi"] == 300
+    for r in meta["results"]:
+        assert {"model", "mae", "rmse", "wape"} <= set(r)
+
+
+@pytest.fixture(scope="module")
+def temp_forecast_model(tmp_path_factory):
+    """Latih model ke direktori sementara; model produksi tidak disentuh."""
+    d = tmp_path_factory.mktemp("forecast_model")
+    model_path = d / "forecast_model.joblib"
+    train_and_evaluate_forecast(
+        model_path=model_path, meta_path=d / "forecast_metadata.json"
+    )
+    return joblib.load(model_path)
+
+
+def test_predict_future_stock_non_negative_and_status(temp_forecast_model):
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    model = temp_forecast_model
+
+    res_low = predict_future_stock(
+        {
+            "stok_saat_ini": 0.0,
+            "batas_minimum": 5.0,
+            "barang_masuk": 0.0,
+            "barang_keluar": 3.0,
+            "avg_keluar_7h": 3.0,
+            "kategori": "Roti Kukus",
+        },
+        horizon=7,
+        model=model,
+        cfg=cfg,
+    )
+    assert res_low["predicted_stock"] == 0.0
+    assert res_low["predicted_status"] == "habis"
+
+    res_high = predict_future_stock(
+        {
+            "stok_saat_ini": 100.0,
+            "batas_minimum": 5.0,
+            "barang_masuk": 10.0,
+            "barang_keluar": 1.0,
+            "avg_keluar_7h": 1.0,
+            "kategori": "Roti Kukus",
+        },
+        horizon=7,
+        model=model,
+        cfg=cfg,
+    )
+    assert res_high["predicted_stock"] >= 0.0
+    assert res_high["predicted_status"] == "aman"

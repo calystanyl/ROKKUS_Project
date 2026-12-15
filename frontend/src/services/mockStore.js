@@ -73,9 +73,9 @@ class MockStore {
     if (shouldSimulateLoadFail()) {
       throw new Error('Gagal memuat data. Periksa koneksi lalu coba lagi.');
     }
-    const items = this.menuItems.filter((m) => m.category !== 'Tambahan');
+    const items = [...this.menuItems];
     if (!category || category === 'Semua') {
-      return [...items];
+      return items;
     }
     return items.filter((m) => m.category === category);
   }
@@ -85,13 +85,23 @@ class MockStore {
     if (shouldSimulateSaveFail()) {
       throw new Error('Transaksi gagal disimpan. Silakan coba lagi.');
     }
+    const cleanName = String(itemData.name || '').trim();
+    if (
+      this.menuItems.some(
+        (m) => m.name.trim().toLowerCase() === cleanName.toLowerCase()
+      )
+    ) {
+      throw new Error(
+        `Menu "${cleanName}" sudah ada di daftar menu dan tidak dapat ditambahkan lagi.`
+      );
+    }
     const parsedHarga =
       itemData.harga !== undefined && itemData.harga !== null && itemData.harga !== ''
         ? Math.max(0, Math.round(Number(itemData.harga)))
         : null;
     const newItem = {
       id: `m-${Date.now()}`,
-      name: itemData.name.trim(),
+      name: cleanName,
       category: itemData.category,
       tag: itemData.tag || null,
       todaySales: 0,
@@ -108,6 +118,17 @@ class MockStore {
     }
     const index = this.menuItems.findIndex((m) => m.id === id);
     if (index === -1) throw new Error('Menu tidak ditemukan');
+    const cleanName = String(itemData.name || '').trim();
+    if (
+      this.menuItems.some(
+        (m) =>
+          m.id !== id && m.name.trim().toLowerCase() === cleanName.toLowerCase()
+      )
+    ) {
+      throw new Error(
+        `Menu "${cleanName}" sudah ada di daftar menu dan tidak dapat ditambahkan lagi.`
+      );
+    }
     const hasHargaKey = Object.prototype.hasOwnProperty.call(itemData, 'harga');
     const parsedHarga = hasHargaKey
       ? itemData.harga !== undefined && itemData.harga !== null && itemData.harga !== ''
@@ -116,7 +137,7 @@ class MockStore {
       : this.menuItems[index].harga ?? null;
     this.menuItems[index] = {
       ...this.menuItems[index],
-      name: itemData.name.trim(),
+      name: cleanName,
       category: itemData.category,
       tag: itemData.tag || null,
       harga: Number.isFinite(parsedHarga) ? parsedHarga : null,
@@ -225,7 +246,9 @@ class MockStore {
       items.forEach((item) => {
         const menuItem = this.menuItems.find((m) => m.id === item.menuItemId);
         if (menuItem && item.qty > 0) {
-          totalBreadQty += item.qty;
+          if (menuItem.category !== 'Tambahan') {
+            totalBreadQty += item.qty;
+          }
           detailsArr.push(`${menuItem.name} ${item.qty}`);
 
           // Update todaySales if date is today
@@ -286,6 +309,22 @@ class MockStore {
       throw new Error('Gagal memuat data. Periksa koneksi lalu coba lagi.');
     }
     return JSON.parse(JSON.stringify(this.toppings));
+  }
+
+  async createTopping({ name, unit = 'kg', status = 'Aman' }) {
+    await this.delay();
+    if (shouldSimulateSaveFail()) {
+      throw new Error('Transaksi gagal disimpan. Silakan coba lagi.');
+    }
+    const newTop = {
+      id: `top-${Date.now()}`,
+      name: String(name || '').trim(),
+      unit,
+      status,
+      purchases: [],
+    };
+    this.toppings.push(newTop);
+    return { ...newTop };
   }
 
   async updateToppingStatus(id, newStatus) {
@@ -428,7 +467,11 @@ class MockStore {
 
   _enrichDailyNote(note) {
     if (!note) return null;
-    const rotiTerjual = this._getKeluarQtyByDate(note.date);
+    const hasManualSold =
+      note.rotiTerjualManual !== undefined && note.rotiTerjualManual !== null;
+    const rotiTerjual = hasManualSold
+      ? Number(note.rotiTerjualManual)
+      : this._getKeluarQtyByDate(note.date);
     const rotiMasuk = this._getMasukQtyByDate(note.date);
     const metrics = computeNoteMetrics({ ...note, rotiTerjual });
     return {
@@ -495,6 +538,14 @@ class MockStore {
         nominal: Math.max(0, Math.round(Number(exp.nominal) || 0)),
       }));
 
+    const manualSold =
+      date !== today &&
+      payload.rotiTerjual !== undefined &&
+      payload.rotiTerjual !== null &&
+      payload.rotiTerjual !== ''
+        ? Math.max(0, Number(payload.rotiTerjual) || 0)
+        : null;
+
     const nowIso = new Date().toISOString();
     const record = {
       id: `dn-${date}`,
@@ -505,6 +556,7 @@ class MockStore {
       uangCash: Math.max(0, Math.round(Number(payload.uangCash) || 0)),
       modalKembalianAwal: Math.max(0, Math.round(Number(payload.modalKembalianAwal) || 0)),
       transfer: Math.max(0, Math.round(Number(payload.transfer) || 0)),
+      rotiTerjualManual: manualSold,
       catatan: String(payload.catatan || '').trim(),
       createdBy: payload.createdBy || 'Pemilik ROKKUS',
       updatedAt: nowIso,

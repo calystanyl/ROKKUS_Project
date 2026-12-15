@@ -4,6 +4,7 @@ from typing import List, Optional, Literal
 from pydantic import BaseModel, Field
 
 from .inventory import InventoryItem
+from .summary import DailyStockItemInput, StockStatusCounts
 from ..core.rules import StockStatus
 
 
@@ -28,17 +29,28 @@ class ChatRequest(BaseModel):
         default=None,
         description="ID sesi unik pengguna untuk tracking konteks."
     )
+    store_name: Optional[str] = Field(
+        default="UMKM ROKKUS Mardani Raya",
+        description="Nama unit usaha ROKKUS."
+    )
+    inventory_items: Optional[List[DailyStockItemInput]] = Field(
+        default=None,
+        description="Data stok aktual dari backend PostgreSQL (opsional; jika [] berarti data stok kosong)."
+    )
 
 
 class AssistantMeta(BaseModel):
     """Metadata eksekusi respons asisten."""
-    provider: Literal["mock", "gemini"] = Field(
+    provider: str = Field(
         default="mock",
-        description="Identitas penyedia model AI. Wajib bernilai 'mock' pada prototipe awal."
+        description="Identitas penyedia model AI ('mock', 'gemini-...', atau 'deterministic_fallback')."
     )
     tokens_estimated: int = Field(default=0, description="Estimasi token (0 untuk mode mock).")
     processed_at: str = Field(..., description="Timestamp respons dalam format ISO-8601.")
     context_items_count: int = Field(default=0, description="Jumlah item data yang dijadikan konteks.")
+    fallback_applied: bool = Field(default=False, description="Apakah respons menggunakan fallback deterministik.")
+    guardrail_status: str = Field(default="passed", description="Status verifikasi guardrails.")
+    data_source: str = Field(default="mock_repository", description="Sumber data inventaris ('backend_postgresql' atau 'mock_repository').")
 
 
 class AssistantMessage(BaseModel):
@@ -51,6 +63,10 @@ class AssistantMessage(BaseModel):
     suggested_actions: List[str] = Field(
         default=[],
         description="Rekomendasi tindakan operasional untuk UMKM (misal restock, cek fisik)."
+    )
+    status_counts: Optional[StockStatusCounts] = Field(
+        default=None,
+        description="Ringkasan jumlah item EMPTY, LOW, SAFE."
     )
     meta: AssistantMeta
 

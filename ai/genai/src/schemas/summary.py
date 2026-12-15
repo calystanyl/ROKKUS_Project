@@ -136,3 +136,45 @@ class DailyStockSummaryResponse(BaseModel):
         default=None,
         description="Hasil forecasting stok 7 hari dari model ML terlatih (opsional)",
     )
+
+
+class ActualMaterialItem(BaseModel):
+    """Schema item bahan baku aktual dari data/final/hasil_analisis_stok.json (nilai null dipertahankan)."""
+    id_bahan_baku: str = Field(..., description="Kode unik bahan baku (mis. RM001)")
+    nama_bahan_baku: str = Field(..., description="Nama bahan baku")
+    satuan: str = Field(default="pcs", description="Satuan pencatatan")
+    stok_minimum_pcs: Optional[float] = Field(default=None, description="Stok minimum (null jika belum tersedia)")
+    stok_awal_pcs: Optional[float] = Field(default=None, description="Stok awal (null jika belum tersedia)")
+    total_masuk_pcs: Optional[float] = Field(default=None, description="Total masuk (null jika belum tersedia)")
+    total_keluar_pcs: Optional[float] = Field(default=None, description="Total keluar (null jika belum tersedia)")
+    stok_akhir_pcs: Optional[float] = Field(default=None, description="Stok akhir (null jika belum tersedia)")
+    cadangan_pcs: Optional[float] = Field(default=None, description="Cadangan buffer perencanaan")
+    barang_keluar_tercatat_pcs: Optional[float] = Field(default=None, description="Barang keluar tercatat")
+    barang_masuk_tercatat_pcs: Optional[float] = Field(default=None, description="Barang masuk tercatat")
+    status_analisis: str = Field(..., description="Status analisis faktual dari DS")
+
+
+class ActualStockAnalysisRequest(BaseModel):
+    """Request analisis stok bahan baku aktual (snapshot DS atau payload terstruktur)."""
+    periode_analisis: str = Field(..., description="Periode analisis (mis. 2026-12)")
+    tanggal_catatan_aktual: Optional[str] = Field(default=None, description="Tanggal catatan aktual")
+    basis_data: str = Field(default="aktual", description="Penanda basis data aktual")
+    status_prediksi: str = Field(
+        default="TIDAK_DILAKUKAN_DATA_HISTORIS_TIDAK_CUKUP",
+        description="Status kelayakan prediksi ML",
+    )
+    items: List[ActualMaterialItem] = Field(..., min_length=1, description="Daftar item bahan baku aktual")
+
+
+class ActualStockAnalysisResponse(BaseModel):
+    """Response ringkasan analisis stok bahan baku aktual tanpa klasifikasi/prediksi palsu."""
+    status: Literal["success", "error"] = "success"
+    summary: str = Field(..., description="Ringkasan faktual kondisi data aktual dan keterbatasannya")
+    items: List[ActualMaterialItem] = Field(..., description="Daftar item bahan baku aktual")
+    ml_skipped_reason: Optional[str] = Field(
+        default=None,
+        description="Alasan eksplisit jika prediksi ML dilewati",
+    )
+    is_synthetic: bool = Field(default=False, description="False untuk data aktual UMKM")
+    source: str = Field(default="ds_final_actual_dec2026", description="Sumber data aktual")
+    provider: str = Field(default="deterministic_fallback", description="Provider yang menghasilkan ringkasan")

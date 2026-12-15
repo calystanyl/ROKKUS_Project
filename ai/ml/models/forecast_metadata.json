@@ -1,0 +1,71 @@
+{
+  "dataset_sumber": "data/data-science/data/raw/transaksi_stok.csv",
+  "dataset_pendukung": [
+    "data/data-science/data/raw/stok_awal.csv",
+    "data/dataset_produk_jadi_final.csv"
+  ],
+  "jumlah_transaksi": 300,
+  "jumlah_sku": 29,
+  "rentang_tanggal": {
+    "mulai": "2026-09-01",
+    "selesai": "2026-09-30"
+  },
+  "features": [
+    "stok_saat_ini",
+    "barang_masuk",
+    "barang_keluar",
+    "lag_1_keluar",
+    "lag_3_keluar",
+    "rolling_mean_3_keluar",
+    "rolling_mean_7_keluar",
+    "rolling_mean_7_masuk",
+    "day_of_week",
+    "kategori"
+  ],
+  "target": "target_keluar_h1",
+  "chronological_split": {
+    "train_rows": 667,
+    "test_rows": 174,
+    "cutoff_date": "2026-09-24"
+  },
+  "best_ml_model": "GradientBoostingRegressor",
+  "train_rows": 667,
+  "test_rows": 174,
+  "cutoff_date": "2026-09-24",
+  "results": [
+    {
+      "model": "NaiveForecast",
+      "mae": 1.6724,
+      "rmse": 3.5307,
+      "wape": 1.8075
+    },
+    {
+      "model": "MovingAverage7",
+      "mae": 1.6067,
+      "rmse": 2.703,
+      "wape": 1.7365
+    },
+    {
+      "model": "RandomForestRegressor",
+      "mae": 1.5127,
+      "rmse": 2.5399,
+      "wape": 1.6348
+    },
+    {
+      "model": "GradientBoostingRegressor",
+      "mae": 1.4885,
+      "rmse": 2.5085,
+      "wape": 1.6087
+    }
+  ],
+  "asumsi": [
+    "Tanggal tanpa transaksi dianggap memiliki barang_masuk=0 dan barang_keluar=0.",
+    "Proyeksi stok horizon h: stok_saat_ini - (prediksi_keluar_harian_t+1 * h), dibatasi minimal 0.",
+    "Kebutuhan harian dianggap tetap sepanjang horizon dan barang_masuk_masa_depan=0 (tidak ada jadwal restock)."
+  ],
+  "evaluasi_langsung": {
+    "target": "kebutuhan (barang_keluar) hari berikutnya (t+1)",
+    "periode_data": "30 hari transaksi (2026-09-01 s/d 2026-09-30)"
+  },
+  "keterbatasan": "Dataset evaluasi hanya mencakup 30 hari transaksi dengan data sparse. Evaluasi langsung (MAE/RMSE/WAPE) hanya dilakukan untuk target kebutuhan hari berikutnya (t+1). Horizon 7, 14, dan 30 hari adalah PROYEKSI berbasis asumsi, bukan hasil evaluasi langsung per horizon, sehingga belum tervalidasi dan harus diperlakukan sebagai estimasi; ketidakpastiannya membesar seiring horizon."
+}

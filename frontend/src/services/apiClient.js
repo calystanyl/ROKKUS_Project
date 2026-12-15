@@ -1,7 +1,13 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const normalizeApiBaseUrl = (rawUrl) => {
+  const base = String(rawUrl || 'http://localhost:5000/api/v1')
+    .trim()
+    .replace(/\/+$/, '');
+  return /\/api$/i.test(base) ? `${base}/v1` : base;
+};
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 const axiosInstance = axios.create({

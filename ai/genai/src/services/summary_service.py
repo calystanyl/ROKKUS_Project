@@ -18,6 +18,8 @@ from ..core.rules import (
     STOCK_STATUS_DESCRIPTIONS,
 )
 from ..schemas.summary import (
+    ActualStockAnalysisRequest,
+    ActualStockAnalysisResponse,
     DailyStockSummaryRequest,
     DailyStockSummaryResponse,
     DailySummaryData,
@@ -365,3 +367,73 @@ class DailySummaryService:
             actions.append("Lanjutkan pencatatan mutasi stok harian secara berkala.")
 
         return actions
+
+    async def generate_actual_analysis_summary(
+        self,
+        request: ActualStockAnalysisRequest,
+        source: str = "ds_final_actual_dec2026",
+    ) -> ActualStockAnalysisResponse:
+        """Menghasilkan ringkasan faktual untuk snapshot data aktual DS tanpa klasifikasi/prediksi palsu."""
+        ml_skipped_reason: Optional[str] = None
+        if request.status_prediksi == "TIDAK_DILAKUKAN_DATA_HISTORIS_TIDAK_CUKUP":
+            ml_skipped_reason = f"Prediksi ML dilewati: {request.status_prediksi}"
+
+        noted_outputs = [
+            f"{item.nama_bahan_baku} ({item.id_bahan_baku}): keluar {item.barang_keluar_tercatat_pcs:g} {item.satuan}"
+            for item in request.items
+            if item.barang_keluar_tercatat_pcs is not None
+        ]
+        status_list = ", ".join(f"{i.nama_bahan_baku} [{i.status_analisis}]" for i in request.items)
+        tgl_info = f" pada catatan {request.tanggal_catatan_aktual}" if request.tanggal_catatan_aktual else ""
+        noted_info = f" Pengeluaran tercatat: {'; '.join(noted_outputs)}." if noted_outputs else ""
+
+        null_stock_count = sum(1 for item in request.items if item.stok_akhir_pcs is None)
+        if null_stock_count == len(request.items):
+            stock_note = (
+                f"Stok fisik akhir belum tersedia (null) sehingga klasifikasi EMPTY/LOW/SAFE dan prediksi ML "
+                f"tidak dilakukan ({request.status_prediksi})."
+            )
+        elif null_stock_count > 0:
+            stock_note = (
+                f"Sebanyak {null_stock_count} dari {len(request.items)} bahan baku memiliki stok fisik akhir null; "
+                f"klasifikasi EMPTY/LOW/SAFE dan prediksi ML tidak dilakukan ({request.status_prediksi})."
+            )
+        else:
+            stock_note = f"Status prediksi: {request.status_prediksi}."
+
+        fallback_summary = (
+            f"Ringkasan Analisis Stok Aktual (Snapshot periode {request.periode_analisis}{tgl_info}): "
+            f"Terdapat {len(request.items)} bahan baku ({status_list}).{noted_info} {stock_note}"
+        )
+
+        provider = "deterministic_fallback"
+        summary_text = fallback_summary
+
+        # Jika provider bukan mock, coba hasilkan narasi faktual via LLM dengan fallback aman
+        if getattr(self.llm_service, "provider_name", "mock") != "mock":
+            try:
+                import json as _json
+                sys_prompt = (
+                    "Anda adalah Asisten Analisis Stok UMKM ROKKUS. "
+                    "Rangkum hanya fakta dari snapshot data aktual berikut dalam bahasa Indonesia singkat. "
+                    "DILARANG mengarang angka stok akhir, status EMPTY/LOW/SAFE, harga, prediksi, atau rekomendasi pembelian. "
+                    'Keluarkan JSON valid: {"summary": "..."}'
+                )
+                usr_prompt = _json.dumps(request.model_dump(), ensure_ascii=False)
+                raw = await self.llm_service.generate_summary_json(sys_prompt, usr_prompt, {}, {})
+                parsed = _json.loads(raw)
+                if isinstance(parsed, dict) and isinstance(parsed.get("summary"), str) and parsed["summary"].strip():
+                    summary_text = parsed["summary"].strip()
+                    provider = self.llm_service.provider_name
+            except Exception as e:
+                logger.warning(f"[ActualAnalysis] LLM gagal, menggunakan fallback deterministik: {e}")
+
+        return ActualStockAnalysisResponse(
+            status="success",
+            summary=summary_text,
+            items=request.items,
+            ml_skipped_reason=ml_skipped_reason,
+            is_synthetic=False,
+            source=source,
+            provider=provider,
+        )

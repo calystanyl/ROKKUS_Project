@@ -19,4 +19,18 @@ export const financeService = {
     const res = await apiRequest(`/finance/monthly-report${buildQuery({ month })}`);
     return res?.data || res;
   },
+
+  async getDailySummaries({ from, to } = {}) {
+    if (USE_MOCK) return [];
+
+    const res = await apiRequest(`/finance/daily-summaries${buildQuery({ from, to })}`);
+    return res?.data || [];
+  },
+
+  async getMonthlyStockRecaps({ month } = {}) {
+    if (USE_MOCK) return [];
+
+    const res = await apiRequest(`/finance/stock-recaps${buildQuery({ month })}`);
+    return res?.data || [];
+  },
 };

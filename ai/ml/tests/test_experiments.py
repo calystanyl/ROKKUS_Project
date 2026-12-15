@@ -19,7 +19,7 @@ def test_classification_fe_experiment_runs():
 
 def test_forecasting_experiment_beats_baseline():
     df = run_forecasting_experiments(CONFIG_PATH, horizon=7)
-    baseline = df[df["model"] == "NaiveBaseline(stok_saat_ini)"].iloc[0]
-    reg_gbr = df[df["model"] == "GradientBoostingRegressor(reg_d2)"].iloc[0]
+    baseline = df[df["model"] == "NaiveForecast"].iloc[0]
+    reg_gbr = df[df["model"] == "GradientBoostingRegressor"].iloc[0]
     assert reg_gbr["mae"] < baseline["mae"]
     assert reg_gbr["rmse"] < baseline["rmse"]

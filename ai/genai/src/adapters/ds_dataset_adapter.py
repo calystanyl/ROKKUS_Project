@@ -27,12 +27,18 @@ Default nilai yang disisipkan (tidak ada di CSV):
 from __future__ import annotations
 
 import csv
+import json
 import os
 from datetime import date as date_type
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from ..schemas.summary import DailyStockItemInput, DailyStockSummaryRequest
+from ..schemas.summary import (
+    ActualMaterialItem,
+    ActualStockAnalysisRequest,
+    DailyStockItemInput,
+    DailyStockSummaryRequest,
+)
 
 # Path default: data-science/data/processed/dataset_stok_rokkus_final.csv
 # atau data/data-science/data/processed/dataset_stok_rokkus_final.csv (reorganisasi origin/main)
@@ -51,6 +57,8 @@ DEFAULT_STORE_NAME: str = "UMKM ROKKUS Mardani Raya"
 
 # Penanda metadata sumber data sintetis
 DS_DATA_SOURCE: str = "ds_synthetic_dataset_sept2026"
+DS_ACTUAL_DATA_SOURCE: str = "ds_final_actual_dec2026"
+_DEFAULT_ACTUAL_JSON = _REPO_ROOT / "data" / "final" / "hasil_analisis_stok.json"
 DS_DISCLAIMER: str = (
     "PERINGATAN: Data berasal dari dataset sintetis tim Data Science ROKKUS "
     "(September 2026) untuk keperluan prototipe. BUKAN data operasional nyata UMKM."
@@ -262,3 +270,51 @@ class DSDatasetAdapter:
             "default_minimum_stock": self.minimum_stock,
             "default_unit": self.unit,
         }
+
+    def load_actual_analysis_json(
+        self, json_path: Optional[str | Path] = None
+    ) -> Tuple[ActualStockAnalysisRequest, Dict[str, Any]]:
+        """Membaca data/final/hasil_analisis_stok.json secara read-only tanpa mengubah nilai null menjadi 0."""
+        target_path = Path(json_path) if json_path is not None else _DEFAULT_ACTUAL_JSON
+        if not target_path.exists():
+            raise FileNotFoundError(
+                f"File analisis stok aktual tidak ditemukan di: {target_path}"
+            )
+
+        try:
+            raw_text = target_path.read_text(encoding="utf-8")
+            payload = json.loads(raw_text)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Format JSON tidak valid pada {target_path}: {e}") from e
+
+        if not isinstance(payload, dict) or "metadata" not in payload or "master_bahan_baku" not in payload:
+            raise ValueError(
+                f"Struktur JSON pada {target_path} tidak sesuai: wajib memiliki key 'metadata' dan 'master_bahan_baku'."
+            )
+
+        meta = payload["metadata"]
+        raw_items = payload["master_bahan_baku"]
+        if not isinstance(meta, dict) or not isinstance(raw_items, list) or not raw_items:
+            raise ValueError(
+                f"Struktur 'metadata' atau 'master_bahan_baku' pada {target_path} tidak valid atau kosong."
+            )
+
+        items = [ActualMaterialItem.model_validate(item) for item in raw_items]
+        request = ActualStockAnalysisRequest(
+            periode_analisis=str(meta.get("periode_analisis", "")),
+            tanggal_catatan_aktual=meta.get("tanggal_catatan_aktual"),
+            basis_data=str(meta.get("basis_data", "aktual")),
+            status_prediksi=str(
+                meta.get("status_prediksi", "TIDAK_DILAKUKAN_DATA_HISTORIS_TIDAK_CUKUP")
+            ),
+            items=items,
+        )
+        actual_meta = {
+            "is_synthetic": False,
+            "source": DS_ACTUAL_DATA_SOURCE,
+            "periode_analisis": request.periode_analisis,
+            "tanggal_catatan_aktual": request.tanggal_catatan_aktual,
+            "status_prediksi": request.status_prediksi,
+            "items_count": len(items),
+        }
+        return request, actual_meta

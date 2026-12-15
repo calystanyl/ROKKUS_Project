@@ -33,9 +33,13 @@ const formatTrxRow = (t) => {
   const totalQty = Number(t.jumlah ?? 0);
   const displayQty = toppingMatch ? Number(toppingMatch[1]) : totalQty;
   const displayUnit = toppingMatch ? toppingMatch[2] : unit;
+  const methodMatch = catatanStr.match(/\[(Kukus|Bakar)\]/i);
+  const cookingMethod = methodMatch ? methodMatch[1] : '-';
 
   return {
     id: t.id,
+    kodeTransaksi: t.kode_transaksi || null,
+    kodeBarang: t.kode_barang || null,
     datetime: `${dateStr} ${hh}:${min}`,
     date: dateStr,
     type: t.tipe_transaksi,
@@ -45,8 +49,14 @@ const formatTrxRow = (t) => {
     unit,
     category,
     isTopping,
+    hargaBeli:
+      t.harga_beli !== null && t.harga_beli !== undefined ? Number(t.harga_beli) : null,
+    totalNominal:
+      t.total_nominal !== null && t.total_nominal !== undefined
+        ? Number(t.total_nominal)
+        : null,
     details: t.catatan || t.nama_barang || '-',
-    cookingMethod: '-',
+    cookingMethod,
     stockBefore:
       t.stok_sebelum !== null && t.stok_sebelum !== undefined
         ? Number(t.stok_sebelum)
@@ -82,6 +92,8 @@ export const transactionService = {
         (t) =>
           t.details.toLowerCase().includes(q) ||
           (t.note && t.note.toLowerCase().includes(q)) ||
+          (t.kodeTransaksi && t.kodeTransaksi.toLowerCase().includes(q)) ||
+          (t.kodeBarang && t.kodeBarang.toLowerCase().includes(q)) ||
           t.recordedBy.toLowerCase().includes(q)
       );
     }
@@ -133,24 +145,36 @@ export const transactionService = {
       return {
         success: true,
         transaction: formatTrxRow(res.data.transaksi),
-        currentStock: res.data.barang.stok_terkini,
+        currentStock: Number(res.data.barang.stok_terkini ?? 0),
       };
     }
 
     if (payload.type === 'keluar') {
       let totalBreadQty = 0;
+      let totalAddonQty = 0;
+      let firstAddonItem = null;
+      let totalEstNominal = 0;
       const detailsArr = [];
 
       (payload.items || []).forEach((item) => {
         const menu = allItems.find((m) => String(m.id) === String(item.menuItemId));
         if (menu && Number(item.qty) > 0) {
-          totalBreadQty += Number(item.qty);
-          detailsArr.push(`${menu.nama_barang} ${item.qty}`);
+          const itemQty = Number(item.qty);
+          const isAddon = String(menu.kategori || '').trim().toLowerCase() === 'tambahan';
+          if (isAddon) {
+            totalAddonQty += itemQty;
+            if (!firstAddonItem) firstAddonItem = menu;
+          } else {
+            totalBreadQty += itemQty;
+          }
+          const menuPrice = Number(menu.harga_jual ?? menu.harga ?? 0);
+          if (menuPrice > 0) totalEstNominal += itemQty * menuPrice;
+          detailsArr.push(`${menu.nama_barang} ${itemQty}`);
         }
       });
 
-      if (totalBreadQty <= 0) {
-        throw new Error('Pilih minimal 1 varian roti dengan jumlah lebih dari 0.');
+      if (totalBreadQty + totalAddonQty <= 0) {
+        throw new Error('Pilih minimal 1 menu atau tambahan dengan jumlah lebih dari 0.');
       }
 
       const methodStr =
@@ -158,12 +182,16 @@ export const transactionService = {
       const noteStr = payload.note ? ` - ${payload.note}` : '';
       const catatan = `${detailsArr.join(', ')}${methodStr}${noteStr}`.slice(0, 250);
 
+      const targetItemId = totalBreadQty > 0 ? breadItem.id : firstAddonItem.id;
+      const targetQty = totalBreadQty > 0 ? totalBreadQty : totalAddonQty;
+
       const res = await apiRequest('/transactions', {
         method: 'POST',
         body: JSON.stringify({
-          item_id: breadItem.id,
+          item_id: targetItemId,
           tipe_transaksi: 'keluar',
-          jumlah: totalBreadQty,
+          jumlah: Number(targetQty),
+          total_nominal: totalEstNominal > 0 ? totalEstNominal : null,
           tanggal: payload.date || undefined,
           catatan,
         }),
@@ -172,7 +200,10 @@ export const transactionService = {
       return {
         success: true,
         transaction: formatTrxRow(res.data.transaksi),
-        currentStock: res.data.barang.stok_terkini,
+        currentStock:
+          totalBreadQty > 0
+            ? Number(res.data.barang.stok_terkini ?? 0)
+            : Number(breadItem.stok_terkini ?? 0),
       };
     }
 

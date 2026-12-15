@@ -111,6 +111,9 @@ export default function CatatTransaksi() {
       [MENU_CATEGORIES.ROTI_ASIN]: filtered
         .filter((m) => m.category === MENU_CATEGORIES.ROTI_ASIN)
         .sort(sortMenuFn),
+      [MENU_CATEGORIES.TAMBAHAN]: filtered
+        .filter((m) => m.category === MENU_CATEGORIES.TAMBAHAN)
+        .sort(sortMenuFn),
     };
   }, [menuItems, keluarSearch]);
 
@@ -124,13 +127,20 @@ export default function CatatTransaksi() {
           menuItemId: id,
           name: item ? item.name : 'Unknown',
           category: item ? item.category : 'Roti Manis',
+          harga: item?.harga ?? null,
           qty,
         };
       });
   }, [quantities, menuItems]);
 
-  // Total bread reduction (Roti Manis + Roti Asin)
+  // Total bread reduction (hanya Roti Manis + Roti Asin; Tambahan tidak memotong stok roti)
   const totalBreadOut = useMemo(() => {
+    return selectedItems
+      .filter((item) => item.category !== MENU_CATEGORIES.TAMBAHAN)
+      .reduce((sum, item) => sum + item.qty, 0);
+  }, [selectedItems]);
+
+  const totalSelectedQty = useMemo(() => {
     return selectedItems.reduce((sum, item) => sum + item.qty, 0);
   }, [selectedItems]);
 
@@ -160,8 +170,8 @@ export default function CatatTransaksi() {
     setValidationError('');
     setServerError('');
 
-    if (selectedItems.length === 0 || totalBreadOut <= 0) {
-      setValidationError('Pilih minimal satu menu');
+    if (selectedItems.length === 0 || totalSelectedQty <= 0) {
+      setValidationError('Pilih minimal satu menu atau tambahan');
       return;
     }
 
@@ -515,9 +525,38 @@ export default function CatatTransaksi() {
             </div>
           )}
 
+          {/* Section 3: Tambahan (Add-On) */}
+          {filteredMenus[MENU_CATEGORIES.TAMBAHAN].length > 0 && (
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <h3 className="text-lg font-bold text-slate-800">Tambahan</h3>
+                  <span className="text-xs px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-semibold">
+                    {filteredMenus[MENU_CATEGORIES.TAMBAHAN].length} Menu
+                  </span>
+                </div>
+                <span className="text-xs text-slate-400 hidden sm:inline">
+                  Add-on pesanan (tidak memotong stok roti)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {filteredMenus[MENU_CATEGORIES.TAMBAHAN].map((item) => (
+                  <MenuCard
+                    key={item.id}
+                    item={item}
+                    quantity={quantities[item.id] || 0}
+                    onChange={(qty) => handleQuantityChange(item.id, qty)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Empty State when search returns 0 items */}
           {filteredMenus[MENU_CATEGORIES.ROTI_MANIS].length === 0 &&
-            filteredMenus[MENU_CATEGORIES.ROTI_ASIN].length === 0 && (
+            filteredMenus[MENU_CATEGORIES.ROTI_ASIN].length === 0 &&
+            filteredMenus[MENU_CATEGORIES.TAMBAHAN].length === 0 && (
               <EmptyState
                 title="Menu tidak ditemukan"
                 description="Tidak ada menu roti atau varian yang cocok dengan pencarian Anda."
@@ -831,10 +870,21 @@ export default function CatatTransaksi() {
                               <p className="font-bold text-sm text-slate-800 truncate">
                                 {item.name}
                               </p>
-                              <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span
+                                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                    item.category === MENU_CATEGORIES.TAMBAHAN
+                                      ? 'bg-emerald-50 text-emerald-800'
+                                      : 'bg-amber-50 text-amber-800'
+                                  }`}
+                                >
                                   {item.category}
                                 </span>
+                                {item.category === MENU_CATEGORIES.TAMBAHAN && (
+                                  <span className="text-[10px] text-slate-400 font-medium">
+                                    (Add-on, tanpa potong roti)
+                                  </span>
+                                )}
                               </div>
                             </div>
 

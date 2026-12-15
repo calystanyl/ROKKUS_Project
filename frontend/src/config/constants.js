@@ -13,6 +13,7 @@ export const ROLE_LABELS = {
 export const MENU_CATEGORIES = {
   ROTI_MANIS: 'Roti Manis',
   ROTI_ASIN: 'Roti Asin',
+  TAMBAHAN: 'Tambahan',
 };
 
 export const COOKING_METHODS = ['Kukus', 'Bakar'];
@@ -28,8 +29,20 @@ export const TOPPING_STATUS = {
 export const TOPPING_UNITS = ['gram', 'kg', 'pack', 'toples'];
 
 export const DEMO_ACCOUNTS = [
-  { username: 'pemilik', role: 'pemilik', name: 'Pemilik ROKKUS', title: 'Pemilik' },
-  { username: 'manajer', role: 'manajer', name: 'Manajer Outlet', title: 'Manajer' },
+  {
+    email: 'pemilik@gmail.com',
+    username: 'pemilik',
+    role: 'pemilik',
+    name: 'Pemilik ROKKUS',
+    title: 'Pemilik',
+  },
+  {
+    email: 'manajer@gmail.com',
+    username: 'manajer',
+    role: 'manajer',
+    name: 'Manajer Outlet',
+    title: 'Manajer',
+  },
 ];
 
 // Feature Flags

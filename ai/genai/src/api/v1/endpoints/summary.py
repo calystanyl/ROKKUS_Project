@@ -4,9 +4,12 @@ import logging
 import os
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from ....adapters.ds_dataset_adapter import DSDatasetAdapter
 from ....adapters.ml_integration_adapter import MLGenAIIntegrator, MLServiceClient
 from ....core.config import settings
+from ....core.security import verify_internal_api_key
 from ....schemas.summary import (
+    ActualStockAnalysisResponse,
     DailyStockSummaryRequest,
     DailyStockSummaryResponse,
 )
@@ -16,7 +19,11 @@ from ....services.gemini_summary_llm import GeminiSummaryLLMService
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/summary", tags=["Summary"])
+router = APIRouter(
+    prefix="/summary",
+    tags=["Summary"],
+    dependencies=[Depends(verify_internal_api_key)],
+)
 
 
 def get_summary_service() -> DailySummaryService:
@@ -43,7 +50,16 @@ def get_summary_service() -> DailySummaryService:
 
 def get_ml_integrator() -> MLGenAIIntegrator:
     """Dependency provider untuk orkestrator Hybrid AI (ML + GenAI)."""
-    ml_url = os.environ.get("ML_SERVICE_URL", "http://127.0.0.1:8001")
+    is_prod = str(settings.ENVIRONMENT).strip().lower() == "production"
+    ml_url = (
+        os.environ.get("ML_API_URL", "").strip()
+        or os.environ.get("ML_SERVICE_URL", "").strip()
+    )
+    if not ml_url:
+        if is_prod:
+            logger.warning("ML_API_URL belum dikonfigurasi pada production; panggilan ML akan fallback.")
+        else:
+            ml_url = "http://127.0.0.1:8001"
     mock_mode = os.environ.get("ML_MOCK_MODE", "false").strip().lower() in ("1", "true", "yes")
     return MLGenAIIntegrator(ml_client=MLServiceClient(base_url=ml_url, timeout=5.0, mock_mode=mock_mode))
 
@@ -105,5 +121,44 @@ async def generate_daily_stock_summary(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Terjadi kesalahan internal saat memproses ringkasan: {str(e)}",
+        )
+
+
+@router.post(
+    "/actual",
+    response_model=ActualStockAnalysisResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Menghasilkan ringkasan analisis stok bahan baku aktual (snapshot DS)",
+    description=(
+        "Membaca snapshot data/final/hasil_analisis_stok.json secara read-only. "
+        "Mempertahankan nilai null tanpa klasifikasi EMPTY/LOW/SAFE atau prediksi ML "
+        "apabila data historis tidak cukup."
+    ),
+)
+async def generate_actual_stock_summary(
+    service: DailySummaryService = Depends(get_summary_service),
+) -> ActualStockAnalysisResponse:
+    """Endpoint untuk menghasilkan ringkasan faktual dari snapshot analisis stok aktual DS."""
+    try:
+        adapter = DSDatasetAdapter()
+        actual_req, actual_meta = adapter.load_actual_analysis_json()
+        return await service.generate_actual_analysis_summary(
+            actual_req,
+            source=actual_meta.get("source", "ds_final_actual_dec2026"),
+        )
+    except FileNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"File snapshot analisis aktual tidak ditemukan: {str(e)}",
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Data snapshot analisis aktual tidak valid: {str(e)}",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Terjadi kesalahan internal saat memproses analisis aktual: {str(e)}",
         )
 

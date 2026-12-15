@@ -426,19 +426,23 @@ Perbandingan dilakukan pada pembagian data (*chronological split*) yang sama ant
 - Skor `1.0000` pada `RandomForestClassifier` dan `GradientBoostingClassifier` dipengaruhi oleh aturan pelabelan data sintetis yang bersifat deterministik dari `stok_saat_ini` dan `batas_minimum` (dan dipertegas oleh fitur `rasio_stok`). Skor ini tidak mencerminkan performa pada data dunia nyata yang memiliki noise.
 
 ### 2. Forecasting (`src/forecast.py`)
-Model menggunakan `GradientBoostingRegressor` dengan parameter terregularisasi:
-- `n_estimators=80`, `learning_rate=0.05`, `max_depth=2`, `subsample=0.8`, `random_state=42`.
+Pipeline forecasting menggunakan dataset transaksi terbaru **`data/data-science/data/raw/transaksi_stok.csv`** (300 transaksi, 29 SKU, `2026-09-01` s/d `2026-09-30`), didukung `stok_awal.csv` dan `dataset_produk_jadi_final.csv` (lihat detail di `models/forecast_metadata.json` dan `reports/forecast_limitations.md`).
 
-Perbandingan pada **horizon = 7 hari** (*chronological split* + *purge gap*):
+Model terbaik menggunakan `GradientBoostingRegressor` (`n_estimators=80`, `learning_rate=0.05`, `max_depth=2`, `subsample=0.8`, `random_state=42`).
 
-| Model / Baseline | Fitur | MAE | RMSE |
-|---|---|---:|---:|
-| `NaiveBaseline(stok_saat_ini)` | - | 5.9034 | 7.8898 |
-| **`GradientBoostingRegressor` (terregularisasi)** | `base_plus_fe` | **5.7964** | **7.0976** |
+Evaluasi langsung pada *chronological split* (`667` train, `174` test, `cutoff_date = 2026-09-24`) untuk **kebutuhan hari berikutnya (`t+1`)**:
+
+| Model / Baseline | MAE | RMSE | WAPE (rasio) |
+|---|---:|---:|---:|
+| `NaiveForecast` | 1.6724 | 3.5307 | 1.8075 |
+| `MovingAverage7` | 1.6067 | 2.7030 | 1.7365 |
+| `RandomForestRegressor` | 1.5127 | 2.5399 | 1.6348 |
+| **`GradientBoostingRegressor`** | **1.4885** | **2.5085** | **1.6087** |
 
 **Catatan Keterbatasan**:
-- Keunggulan terhadap Naive Baseline **hanya terbukti pada horizon 7 hari**.
-- Evaluasi untuk **horizon 14 dan 30 hari gagal dilakukan** pada dataset saat ini karena panjang histori `sample_data/stok_harian.csv` tidak mencukupi setelah dikurangi *chronological split* dan *purge gap* (`X_train` menjadi kosong / 0 sampel). Model **tidak diklaim** lebih baik dari baseline pada horizon 14 atau 30 hari.
+- Evaluasi langsung (`MAE`, `RMSE`, `WAPE`) hanya dilakukan untuk target kebutuhan hari berikutnya (`t+1`) pada 30 hari data transaksi (*sparse*).
+- **Horizon 7, 14, dan 30 hari merupakan proyeksi berbasis asumsi** (`stok_masa_depan = max(0, stok_saat_ini - prediksi_keluar_harian * horizon)` dengan asumsi kebutuhan harian tetap dan `barang_masuk_masa_depan = 0`), **bukan** hasil evaluasi langsung masing-masing horizon.
+- *(Catatan: hasil evaluasi pada bagian ini menggantikan angka eksperimen `sample_data/stok_harian.csv` sebelumnya.)*
 
 ### 3. API Endpoints & Contoh Request/Response
 1. `GET /ml/health`
@@ -484,17 +488,19 @@ Perbandingan pada **horizon = 7 hari** (*chronological split* + *purge gap*):
    - Request:
      ```json
      {
-       "horizon": 7,
+       "horizon_days": 7,
        "items": [
          {
-           "stok_saat_ini": 25.0,
-           "batas_minimum": 15.0,
-           "barang_masuk": 20.0,
-           "barang_keluar": 18.0,
-           "avg_keluar_7h": 18.0,
-           "total_masuk_7h": 140.0,
-           "total_keluar_7h": 126.0,
-           "kategori": "roti_kukus",
+           "id_barang": "PR001",
+           "nama_barang": "Roti Kukus Coklat",
+           "stok_saat_ini": 30.0,
+           "batas_minimum": 5.0,
+           "barang_masuk": 5.0,
+           "barang_keluar": 3.0,
+           "avg_keluar_7h": 3.0,
+           "total_masuk_7h": 35.0,
+           "total_keluar_7h": 21.0,
+           "kategori": "Roti Kukus",
            "rasa": "coklat"
          }
        ]
@@ -503,17 +509,26 @@ Perbandingan pada **horizon = 7 hari** (*chronological split* + *purge gap*):
    - Response:
      ```json
      {
-       "horizon": 7,
        "total_items": 1,
-       "prediksi": [
+       "results": [
          {
-           "predicted_stock": 21.5,
-           "predicted_status": "aman"
+           "id_barang": "PR001",
+           "nama_barang": "Roti Kukus Coklat",
+           "horizon_days": 7,
+           "predicted_stock": 27.61,
+           "predicted_status": "aman",
+           "batas_minimum": 5.0,
+           "model_version": "forecast_v1",
+           "notes": null
          }
-       ]
+       ],
+       "status": "ok",
+       "model_ready": true,
+       "versi_model": "forecast_v1",
+       "keterangan": "Forecast berhasil"
      }
      ```
 
 ### 4. Status Testing Terbaru
 Hasil eksekusi `python -m pytest -q` di `ai/ml/`:
-- **79 passed, 0 failed, 0 skipped** (`test_api.py`: 30, `test_experiments.py`: 2, `test_forecast.py`: 7, `test_predict.py`: 27, `test_preprocessing.py`: 13).
+- **93 passed, 0 failed, 0 skipped, 0 warnings** (`test_api.py`: 45, `test_experiments.py`: 2, `test_forecast.py`: 6, `test_predict.py`: 27, `test_preprocessing.py`: 13).

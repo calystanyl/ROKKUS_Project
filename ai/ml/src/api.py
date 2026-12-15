@@ -24,11 +24,13 @@ CATATAN INTEGRASI:
 
 from __future__ import annotations
 
+import hmac
 import logging
+import os
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -248,8 +250,44 @@ async def health_check() -> HealthResponse:
     )
 
 
+def _is_production() -> bool:
+    """Mengembalikan True jika ENVIRONMENT diset ke production."""
+    return os.getenv("ENVIRONMENT", "development").strip().lower() == "production"
+
+
+async def verify_ml_internal_api_key(
+    x_internal_api_key: str | None = Header(default=None, alias="X-Internal-API-Key"),
+) -> None:
+    """Memvalidasi header X-Internal-API-Key menggunakan perbandingan constant-time."""
+    configured_key = os.getenv("INTERNAL_API_KEY", "").strip()
+    if _is_production():
+        if not configured_key:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Internal API authentication is not configured",
+            )
+        if not x_internal_api_key or not hmac.compare_digest(
+            x_internal_api_key.strip(), configured_key
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing internal API key",
+            )
+        return
+
+    if configured_key:
+        if not x_internal_api_key or not hmac.compare_digest(
+            x_internal_api_key.strip(), configured_key
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing internal API key",
+            )
+
+
 @router.post(
     "/predict-status",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=PredictResponse,
     summary="Prediksi Status Stok",
     description=(
@@ -299,16 +337,17 @@ async def predict_status_endpoint(request: PredictRequest) -> PredictResponse:
                 "pesan": str(e),
             },
         )
-    except FileNotFoundError as e:
+    except FileNotFoundError:
+        logger.exception("Model file tidak ditemukan saat predict_status")
         raise HTTPException(
             status_code=503,
-            detail={"error": "model_not_found", "pesan": str(e)},
+            detail={"error": "model_not_found", "pesan": "Model belum tersedia."},
         )
-    except Exception as e:
+    except Exception:
         logger.exception("Unexpected error saat predict_status")
         raise HTTPException(
             status_code=500,
-            detail={"error": "internal_error", "pesan": str(e)},
+            detail={"error": "internal_error", "pesan": "Internal server error"},
         )
 
     prediksi = [
@@ -328,6 +367,7 @@ async def predict_status_endpoint(request: PredictRequest) -> PredictResponse:
 
 @router.post(
     "/status",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=StockStatusResponse,
     summary="Klasifikasi Status Stok Aktual (Rule-Based)",
     description=(
@@ -374,11 +414,11 @@ async def stock_status_endpoint(request: StockStatusRequest) -> StockStatusRespo
                 status_code=400,
                 detail={"error": "invalid_input", "pesan": str(e)},
             )
-        except Exception as e:
+        except Exception:
             logger.exception("Unexpected error saat classify_stock_status")
             raise HTTPException(
                 status_code=500,
-                detail={"error": "internal_error", "pesan": str(e)},
+                detail={"error": "internal_error", "pesan": "Internal server error"},
             )
 
     return StockStatusResponse(
@@ -394,42 +434,41 @@ async def stock_status_endpoint(request: StockStatusRequest) -> StockStatusRespo
 
 @router.post(
     "/forecast-stock",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=ForecastResponse,
     summary="Forecast Stock Levels",
     description=(
-        "Prediksi jumlah stok di masa mendatang untuk satu atau beberapa SKU. "
-        "Horizon dapat diatur hingga 30 hari, namun saat ini hanya horizon_days=7 didukung. "
-        "Fitur yang digunakan tidak mengandung kebocoran data – semua dihitung hanya dari data historis yang tersedia."
+        "Prediksi jumlah stok di masa mendatang untuk satu atau beberapa SKU (horizon 1-30 hari). "
+        "Evaluasi langsung model hanya dilakukan untuk kebutuhan hari berikutnya (t+1) pada 30 hari data transaksi; "
+        "horizon 7/14/30 hari adalah PROYEKSI (kebutuhan harian dianggap tetap, tanpa stok masuk di masa depan) "
+        "dan harus diperlakukan sebagai estimasi, bukan hasil tervalidasi. "
+        "Jika prediksi gagal, API mengembalikan error HTTP (422/503/500), bukan nilai default."
     ),
     responses={
         200: {"description": "Forecast berhasil"},
-        400: {"description": "Input tidak valid atau horizon tidak didukung"},
+        400: {"description": "Horizon di luar rentang 1-30 hari"},
+        422: {"description": "Input tidak valid"},
         503: {"description": "Model forecasting belum tersedia"},
         500: {"description": "Kesalahan internal server"},
     },
 )
 async def forecast_stock_endpoint(request: ForecastRequest) -> ForecastResponse:
-    # Validate horizon (currently only 7‑day horizon is trained)
-    if request.horizon_days != 7:
-        raise HTTPException(
-            status_code=400,
-            detail={"error": "unsupported_horizon", "pesan": "Only horizon_days=7 is supported"},
-        )
-
     # Load config
     import yaml
     from src import forecast as forecast_mod
     try:
         with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail={"error": "config_error", "pesan": str(e)})
+    except Exception:
+        logger.exception("Unexpected error saat memuat config forecast_stock")
+        raise HTTPException(status_code=500, detail={"error": "config_error", "pesan": "Internal server error"})
 
     # Load or train forecasting model
     try:
         model = forecast_mod.load_forecast_model()
-    except Exception as e:
-        raise HTTPException(status_code=503, detail={"error": "model_not_found", "pesan": str(e)})
+    except Exception:
+        logger.exception("Gagal memuat model forecasting")
+        raise HTTPException(status_code=503, detail={"error": "model_not_found", "pesan": "Model belum tersedia."})
 
     results: List[ForecastResultItem] = []
     for item in request.items:
@@ -440,19 +479,31 @@ async def forecast_stock_endpoint(request: ForecastRequest) -> ForecastResponse:
                 model=model,
                 cfg=cfg,
             )
-        except Exception as e:
-            # Insufficient history or other error – return a note but keep processing
-            results.append(ForecastResultItem(
-                id_barang=item.id_barang,
-                nama_barang=item.nama_barang,
-                horizon_days=request.horizon_days,
-                predicted_stock=0.0,
-                predicted_status="menipis",
-                batas_minimum=item.batas_minimum,
-                model_version="na",
-                notes=str(e),
-            ))
-            continue
+        except (ValueError, KeyError, TypeError) as e:
+            # Input item tidak dapat diproses -> 422, bukan hasil palsu.
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "error": "invalid_forecast_input",
+                    "id_barang": item.id_barang,
+                    "pesan": str(e),
+                },
+            )
+        except FileNotFoundError as e:
+            raise HTTPException(
+                status_code=503,
+                detail={"error": "model_not_found", "pesan": str(e)},
+            )
+        except Exception:
+            logger.exception("Unexpected error saat forecast_stock (id_barang=%s)", item.id_barang)
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "error": "forecast_failed",
+                    "id_barang": item.id_barang,
+                    "pesan": "Internal server error",
+                },
+            )
         results.append(ForecastResultItem(
             id_barang=item.id_barang,
             nama_barang=item.nama_barang,
@@ -472,90 +523,13 @@ async def forecast_stock_endpoint(request: ForecastRequest) -> ForecastResponse:
         keterangan="Forecast berhasil"
     )
 
-# ---------------------------------------------------------------------------
 
-@router.post(
-    "/forecast-stock",
-    response_model=ForecastResponse,
-    summary="Forecast Stock Levels",
-    description=(
-        "Prediksi jumlah stok di masa mendatang untuk satu atau beberapa SKU. "
-        "Horizon dapat diatur hingga 30 hari. "
-        "Fitur yang digunakan tidak mengandung kebocoran data – semua dihitung hanya dari data historis yang tersedia."
-    ),
-    responses={
-        200: {"description": "Forecast berhasil"},
-        400: {"description": "Input tidak valid atau data historis tidak cukup"},
-        503: {"description": "Model forecasting belum tersedia"},
-        500: {"description": "Kesalahan internal server"},
-    },
-)
-async def forecast_stock_endpoint(request: ForecastRequest) -> ForecastResponse:
-    # Load config
-    import yaml
-    from src import forecast as forecast_mod
-    try:
-        with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-            cfg = yaml.safe_load(f)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail={"error": "config_error", "pesan": str(e)})
-
-    # Load or train forecasting model
-    try:
-        model = forecast_mod.load_forecast_model()
-    except Exception as e:
-        raise HTTPException(status_code=503, detail={"error": "model_not_found", "pesan": str(e)})
-
-    results: List[ForecastResultItem] = []
-    for item in request.items:
-        try:
-            pred = forecast_mod.predict_future_stock(
-                item=item.model_dump(),
-                horizon=request.horizon_days,
-                model=model,
-                cfg=cfg,
-            )
-        except Exception as e:
-            # If we cannot compute because of insufficient history, return note but continue
-            results.append(ForecastResultItem(
-                id_barang=item.id_barang,
-                nama_barang=item.nama_barang,
-                horizon_days=request.horizon_days,
-                predicted_stock=0.0,
-                predicted_status="menipis",
-                batas_minimum=item.batas_minimum,
-                model_version="na",
-                notes=str(e),
-            ))
-            continue
-        results.append(ForecastResultItem(
-            id_barang=item.id_barang,
-            nama_barang=item.nama_barang,
-            horizon_days=request.horizon_days,
-            predicted_stock=pred["predicted_stock"],
-            predicted_status=pred["predicted_status"],
-            batas_minimum=item.batas_minimum,
-            model_version="forecast_v1",
-            notes=None,
-        ))
-    # Enforce supported horizons (only 7 days for now)
-    if request.horizon_days != 7:
-        raise HTTPException(
-            status_code=400,
-            detail={"error": "unsupported_horizon", "pesan": "Only horizon_days=7 is supported"},
-        )
-    return ForecastResponse(
-        total_items=len(results),
-        results=results,
-        status="ok",
-        model_ready=True,
-        versi_model="forecast_v1",
-        keterangan="Forecast berhasil"
-    )
 
 # ---------------------------------------------------------------------------
 # Standalone app (jalankan langsung: uvicorn src.api:app)
 # ---------------------------------------------------------------------------
+
+_prod = _is_production()
 
 app = FastAPI(
     title       = "ROKKUS ML – Stock Status Predictor",
@@ -564,8 +538,9 @@ app = FastAPI(
         "Capstone Asah 2026 | Tim A26-CS159"
     ),
     version     = "1.0.0",
-    docs_url    = "/ml/docs",
-    redoc_url   = "/ml/redoc",
+    docs_url    = None if _prod else "/ml/docs",
+    redoc_url   = None if _prod else "/ml/redoc",
+    openapi_url = None if _prod else "/openapi.json",
 )
 
 app.include_router(router)
@@ -574,6 +549,10 @@ app.include_router(router)
 @app.exception_handler(422)
 async def validation_exception_handler(request: Request, exc) -> JSONResponse:
     """Override 422 untuk pesan error yang lebih deskriptif."""
+    # HTTPException(422) yang dibuat endpoint membawa detail terstruktur
+    # (mis. id_barang item penyebab); pertahankan agar klien dapat memakainya.
+    if isinstance(getattr(exc, "detail", None), dict):
+        return JSONResponse(status_code=422, content={"detail": exc.detail})
     return JSONResponse(
         status_code=422,
         content={
@@ -586,4 +565,5 @@ async def validation_exception_handler(request: Request, exc) -> JSONResponse:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("api:app", host="0.0.0.0", port=8001, reload=True, app_dir=str(Path(__file__).parent))
+    port = int(os.getenv("PORT", "8001"))
+    uvicorn.run("api:app", host="0.0.0.0", port=port, reload=not _prod, app_dir=str(Path(__file__).parent))

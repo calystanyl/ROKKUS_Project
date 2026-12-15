@@ -43,9 +43,18 @@ export default function MenuCard({ item, quantity, onChange }) {
         <h4 className="font-bold text-slate-800 text-sm group-hover:text-brand-dark line-clamp-1">
           {item.name}
         </h4>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          Memotong 1 pcs roti
-        </p>
+        <div className="flex items-center justify-between gap-2 mt-0.5">
+          <p className="text-[11px] text-slate-400">
+            {item.category === 'Tambahan'
+              ? 'Add-on (tanpa potong roti)'
+              : 'Memotong 1 pcs roti'}
+          </p>
+          {item.harga !== null && item.harga !== undefined && (
+            <span className="text-[11px] font-bold text-emerald-700 tabular-nums shrink-0">
+              Rp {new Intl.NumberFormat('id-ID').format(Number(item.harga))}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">

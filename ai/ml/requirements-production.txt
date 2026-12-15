@@ -1,0 +1,12 @@
+# Dependensi Production Minimal — ROKKUS Machine Learning Service
+# Hanya memuat dependensi untuk REST API & inferensi model (.joblib)
+# (Tanpa matplotlib, seaborn, pytest, atau httpx)
+
+pandas>=2.0.0
+numpy>=1.24.0
+scikit-learn==1.9.1
+joblib>=1.3.0
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.5.0
+pyyaml>=6.0.0

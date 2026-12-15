@@ -3,18 +3,18 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 
 const login = async (req, res) => {
-  const { username, password } = req.body;
+  const { email, password } = req.body;
 
   try {
     const result = await pool.query(
-      'SELECT id, nama, username, password_hash, role FROM users WHERE username = $1',
-      [username]
+      'SELECT id, nama, username, email, password_hash, role FROM users WHERE LOWER(email) = LOWER($1)',
+      [String(email || '').trim()]
     );
 
     if (result.rowCount === 0) {
       return res.status(401).json({
         status: 'fail',
-        message: 'Username atau password salah',
+        message: 'Email atau password salah',
       });
     }
 
@@ -24,12 +24,23 @@ const login = async (req, res) => {
     if (!isPasswordValid) {
       return res.status(401).json({
         status: 'fail',
-        message: 'Username atau password salah',
+        message: 'Email atau password salah',
       });
     }
 
+    const normalizedRole =
+      String(user.role || '').trim().toLowerCase() === 'pengelola_stok'
+        ? 'pemilik'
+        : user.role;
+
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role, nama: user.nama },
+      {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: normalizedRole,
+        nama: user.nama,
+      },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
@@ -43,7 +54,8 @@ const login = async (req, res) => {
           id: user.id,
           nama: user.nama,
           username: user.username,
-          role: user.role,
+          email: user.email,
+          role: normalizedRole,
         },
       },
     });

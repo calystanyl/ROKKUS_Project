@@ -3,13 +3,17 @@ import { DEMO_ACCOUNTS } from '../config/constants';
 
 const AUTH_STORAGE_KEY = 'rokkus_auth_user';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const normalizeUser = (rawUser, token) => {
-  const normalizedRole = rawUser.role;
+  const rawRole = String(rawUser.role || '').trim().toLowerCase();
+  const normalizedRole = rawRole === 'pengelola_stok' ? 'pemilik' : rawRole;
 
   return {
     id: rawUser.id,
     username: rawUser.username,
-    name: rawUser.nama || rawUser.name || rawUser.username,
+    email: rawUser.email || '',
+    name: rawUser.nama || rawUser.name || rawUser.email || rawUser.username,
     role: normalizedRole,
     title:
       rawUser.title ||
@@ -19,9 +23,13 @@ const normalizeUser = (rawUser, token) => {
 };
 
 export const authService = {
-  async login({ username, password }) {
-    if (!username || !username.trim()) {
-      throw new Error('Username wajib diisi');
+  async login({ email, password }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new Error('Email wajib diisi');
+    }
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      throw new Error('Format email tidak valid (contoh: pemilik@gmail.com)');
     }
     if (!password || !password.trim()) {
       throw new Error('Password wajib diisi');
@@ -30,11 +38,12 @@ export const authService = {
     if (USE_MOCK) {
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      const cleanUser = username.trim().toLowerCase();
-      const account = DEMO_ACCOUNTS.find((acc) => acc.username === cleanUser);
+      const account = DEMO_ACCOUNTS.find(
+        (acc) => acc.email.toLowerCase() === cleanEmail
+      );
 
       if (!account || password.length < 4) {
-        throw new Error('Username atau password salah. Silakan coba lagi.');
+        throw new Error('Email atau password salah. Silakan coba lagi.');
       }
 
       const userData = normalizeUser(account, `mock-token-${Date.now()}`);
@@ -45,7 +54,7 @@ export const authService = {
     // Real API mode: buka bungkusan response.data dari backend
     const response = await apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: username.trim(), password }),
+      body: JSON.stringify({ email: cleanEmail, password }),
     });
 
     const payload = response?.data || response;

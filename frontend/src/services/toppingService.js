@@ -94,30 +94,96 @@ export const toppingService = {
     );
     const masukTrx = trxRes?.data || [];
 
-    return toppings.map((t) => ({
-      id: String(t.id),
-      name: t.nama_barang,
-      unit: t.satuan,
-      status: t.status_manual || 'Aman',
-      stock: Number(t.stok_terkini ?? 0),
-      minThreshold: Number(t.batas_minimum ?? 0),
-      purchases: masukTrx
-        .filter((trx) => trx.item_id === t.id)
+    return toppings.map((t) => {
+      const itemPurchases = masukTrx
+        .filter((trx) => Number(trx.item_id) === Number(t.id))
         .map((trx) => {
           const parsed = parsePurchaseNote(trx.catatan, trx.jumlah, t.satuan);
           return {
             id: trx.id,
+            kodeTransaksi: trx.kode_transaksi || null,
             date: extractDateFromRecord(trx),
             qty: Number(parsed.qty ?? 0),
-            unit: parsed.unit,
+            unit: parsed.unit || t.satuan,
             hargaBeli:
               trx.harga_beli !== null && trx.harga_beli !== undefined
                 ? Number(trx.harga_beli)
                 : null,
+            totalNominal:
+              trx.total_nominal !== null && trx.total_nominal !== undefined
+                ? Number(trx.total_nominal)
+                : null,
             recordedBy: trx.dicatat_oleh || 'Pemilik ROKKUS',
           };
-        }),
-    }));
+        })
+        .sort(
+          (a, b) =>
+            String(b.date || '').localeCompare(String(a.date || '')) ||
+            Number(b.id || 0) - Number(a.id || 0)
+        );
+
+      const latest = itemPurchases[0] || null;
+
+      return {
+        id: String(t.id),
+        kodeBarang: t.kode_barang || null,
+        name: t.nama_barang,
+        unit: t.satuan,
+        status: t.status_manual || 'Aman',
+        stock: Number(t.stok_terkini ?? 0),
+        minThreshold: Number(t.batas_minimum ?? 0),
+        hargaBeliRef:
+          t.harga_beli !== null && t.harga_beli !== undefined ? Number(t.harga_beli) : null,
+        purchases: itemPurchases,
+        lastPurchaseDate: latest ? latest.date : null,
+        lastPurchaseQty: latest ? Number(latest.qty ?? 0) : null,
+        lastPurchaseUnit: latest ? latest.unit : null,
+        lastPurchasePrice: latest ? latest.hargaBeli : null,
+      };
+    });
+  },
+
+  async createTopping({ name, unit = 'gram', status = 'Aman', stock = 0, minThreshold = 0 }) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) {
+      throw new Error('Nama topping wajib diisi');
+    }
+
+    if (USE_MOCK) {
+      return mockStore.createTopping({
+        name: cleanName,
+        unit,
+        status,
+      });
+    }
+
+    const res = await apiRequest('/stocks', {
+      method: 'POST',
+      body: JSON.stringify({
+        nama_barang: cleanName,
+        kategori: 'topping',
+        satuan: unit,
+        stok_awal: Number(stock || 0),
+        batas_minimum: Number(minThreshold || 0),
+        status_manual: status || 'Aman',
+      }),
+    });
+
+    const created = res?.data || res;
+    return {
+      id: String(created.id),
+      kodeBarang: created.kode_barang || null,
+      name: created.nama_barang,
+      unit: created.satuan,
+      status: created.status_manual || 'Aman',
+      stock: Number(created.stok_terkini ?? 0),
+      minThreshold: Number(created.batas_minimum ?? 0),
+      purchases: [],
+      lastPurchaseDate: null,
+      lastPurchaseQty: null,
+      lastPurchaseUnit: null,
+      lastPurchasePrice: null,
+    };
   },
 
   async updateToppingStatus(id, status) {
@@ -171,8 +237,9 @@ export const toppingService = {
       body: JSON.stringify({
         item_id: Number(toppingId),
         tipe_transaksi: 'masuk',
-        jumlah: convertedQty,
+        jumlah: Number(convertedQty),
         harga_beli: parsedHarga,
+        total_nominal: parsedHarga,
         satuan_beli: purchaseUnit,
         tanggal: purchaseDate,
         catatan: `${catatanDetail} (${purchaseDate})`,
@@ -202,6 +269,8 @@ export const toppingService = {
         const parsed = parsePurchaseNote(t.catatan, t.jumlah, t.satuan);
         return {
           id: t.id,
+          kodeTransaksi: t.kode_transaksi || null,
+          kodeBarang: t.kode_barang || null,
           toppingId: String(t.item_id),
           toppingName: t.nama_barang,
           date: extractDateFromRecord(t),
@@ -210,6 +279,10 @@ export const toppingService = {
           hargaBeli:
             t.harga_beli !== null && t.harga_beli !== undefined
               ? Number(t.harga_beli)
+              : null,
+          totalNominal:
+            t.total_nominal !== null && t.total_nominal !== undefined
+              ? Number(t.total_nominal)
               : null,
           recordedBy: t.dicatat_oleh || 'Pemilik ROKKUS',
         };

@@ -91,9 +91,10 @@ export default function DaftarStok() {
     return menuItems.filter((item) => {
       const matchCategory =
         activeTab === 'Semua' ? true : item.category === activeTab;
+      const q = searchQuery.toLowerCase();
       const matchSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
       return matchCategory && matchSearch;
     });
   }, [menuItems, activeTab, searchQuery]);
@@ -107,6 +108,9 @@ export default function DaftarStok() {
       ).length,
       [MENU_CATEGORIES.ROTI_ASIN]: menuItems.filter(
         (m) => m.category === MENU_CATEGORIES.ROTI_ASIN
+      ).length,
+      [MENU_CATEGORIES.TAMBAHAN]: menuItems.filter(
+        (m) => m.category === MENU_CATEGORIES.TAMBAHAN
       ).length,
     };
   }, [menuItems]);
@@ -161,8 +165,23 @@ export default function DaftarStok() {
 
   const handleSaveMenu = async (e) => {
     e.preventDefault();
-    if (!menuForm.name.trim()) {
+    const trimmedName = menuForm.name.trim();
+    if (!trimmedName) {
       setMenuFormError('Nama menu wajib diisi');
+      return;
+    }
+
+    const isDuplicateMenu = menuItems.some((existing) => {
+      if (editingMenu && String(existing.id) === String(editingMenu.id)) {
+        return false;
+      }
+      return existing.name.trim().toLowerCase() === trimmedName.toLowerCase();
+    });
+
+    if (isDuplicateMenu) {
+      setMenuFormError(
+        `Menu "${trimmedName}" sudah ada di daftar menu dan tidak dapat ditambahkan lagi.`
+      );
       return;
     }
 
@@ -175,7 +194,7 @@ export default function DaftarStok() {
     }
 
     const payload = {
-      name: menuForm.name,
+      name: trimmedName,
       category: menuForm.category,
       tag: menuForm.tag,
       ...(FEATURES.FINANCE
@@ -285,7 +304,7 @@ export default function DaftarStok() {
           <div>
             <h3 className="text-xl font-bold text-slate-800">Daftar Menu Gerai</h3>
             <p className="text-sm text-slate-500">
-              Kelola daftar menu roti manis dan roti asin gerai
+              Kelola daftar menu roti manis, roti asin, dan tambahan gerai
             </p>
           </div>
 
@@ -303,7 +322,12 @@ export default function DaftarStok() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
           {/* Tabs */}
           <div className="inline-flex p-1 bg-brand-cream rounded-2xl gap-1 overflow-x-auto max-w-full">
-            {['Semua', MENU_CATEGORIES.ROTI_MANIS, MENU_CATEGORIES.ROTI_ASIN].map(
+            {[
+              'Semua',
+              MENU_CATEGORIES.ROTI_MANIS,
+              MENU_CATEGORIES.ROTI_ASIN,
+              MENU_CATEGORIES.TAMBAHAN,
+            ].map(
               (tab) => {
                 const isActive = activeTab === tab;
                 return (
@@ -383,7 +407,12 @@ export default function DaftarStok() {
                     className="hover:bg-slate-50/80 transition-colors group"
                   >
                     <td className="py-3.5 px-4 sm:px-6 font-bold text-slate-900">
-                      {item.name}
+                      <div>{item.name}</div>
+                      {item.harga !== null && item.harga !== undefined && (
+                        <span className="text-[11px] font-semibold text-emerald-700 block mt-0.5 tabular-nums">
+                          Rp {new Intl.NumberFormat('id-ID').format(Number(item.harga))}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-slate-600">
                       <span
@@ -540,6 +569,9 @@ export default function DaftarStok() {
               </option>
               <option value={MENU_CATEGORIES.ROTI_ASIN}>
                 {MENU_CATEGORIES.ROTI_ASIN}
+              </option>
+              <option value={MENU_CATEGORIES.TAMBAHAN}>
+                {MENU_CATEGORIES.TAMBAHAN}
               </option>
             </select>
           </div>

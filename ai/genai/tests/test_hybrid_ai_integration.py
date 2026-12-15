@@ -382,3 +382,26 @@ def test_natural_indonesian_actions_and_concise_narrative():
     assert "1 barang berstatus SAFE" in res_safe.data.summary
 
 
+def test_actual_summary_endpoint_basic():
+    from fastapi.testclient import TestClient
+    from src.main import app
+    from src.api.v1.endpoints.summary import get_summary_service
+    from src.services.summary_service import DailySummaryService
+    from src.services.summary_llm import MockSummaryLLMService
+
+    app.dependency_overrides[get_summary_service] = lambda: DailySummaryService(llm_service=MockSummaryLLMService())
+    try:
+        client = TestClient(app)
+        res = client.post("/api/v1/summary/actual")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "success"
+        assert body["is_synthetic"] is False
+        assert body["source"] == "ds_final_actual_dec2026"
+        assert body["ml_skipped_reason"]
+        assert len(body["items"]) == 5
+        assert body["items"][0]["stok_akhir_pcs"] is None
+    finally:
+        app.dependency_overrides.clear()
+
+

@@ -6,7 +6,7 @@ import logoImg from '../assets/logo.png';
 import { Shield, Sparkles, Utensils, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -19,9 +19,13 @@ export default function Login() {
     e.preventDefault();
     setError('');
 
-    // Empty validation rules
-    if (!username.trim()) {
-      setError('Username wajib diisi');
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Email wajib diisi');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Format email tidak valid (contoh: pemilik@gmail.com)');
       return;
     }
     if (!password.trim()) {
@@ -31,7 +35,7 @@ export default function Login() {
 
     try {
       setIsSubmitting(true);
-      const user = await login({ username, password });
+      const user = await login({ email: cleanEmail, password });
 
       // Role based routing after login
       if (user.role === ROLES.PEMILIK) {
@@ -42,15 +46,15 @@ export default function Login() {
         navigate('/daftar-stok', { replace: true });
       }
     } catch (err) {
-      setError(err.message || 'Username atau password salah. Silakan coba lagi.');
+      setError(err.message || 'Email atau password salah. Silakan coba lagi.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleFillDemo = (demoUsername) => {
-    setUsername(demoUsername);
-    setPassword(demoUsername === 'manajer' ? 'manajer123' : 'pemilik123');
+  const handleFillDemo = (demoEmail) => {
+    setEmail(demoEmail);
+    setPassword(demoEmail.toLowerCase().startsWith('manajer') ? 'manajer123' : 'pemilik123');
     setError('');
   };
 
@@ -149,16 +153,16 @@ export default function Login() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Username
+                  Email
                 </label>
                 <input
-                  type="text"
-                  value={username}
+                  type="email"
+                  value={email}
                   onChange={(e) => {
-                    setUsername(e.target.value);
+                    setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Contoh: pemilik / manajer"
+                  placeholder="Contoh: pemilik@gmail.com"
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-light focus:border-brand-light transition text-sm bg-slate-50/50"
                   disabled={isSubmitting}
                 />
@@ -216,9 +220,9 @@ export default function Login() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {DEMO_ACCOUNTS.map((acc) => (
                   <button
-                    key={acc.username}
+                    key={acc.email}
                     type="button"
-                    onClick={() => handleFillDemo(acc.username)}
+                    onClick={() => handleFillDemo(acc.email)}
                     className="p-3 rounded-xl border border-slate-200 bg-brand-creamLight hover:border-brand-light hover:bg-white text-left transition-all group"
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -229,14 +233,14 @@ export default function Login() {
                         {acc.role}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      User: <code className="text-brand-dark font-bold">{acc.username}</code>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Email: <code className="text-brand-dark font-bold">{acc.email}</code>
                     </p>
                   </button>
                 ))}
               </div>
               <p className="text-[11px] text-slate-400 mt-2 text-center">
-                *Klik kartu akun di atas untuk mengisi username & password secara otomatis.
+                *Klik kartu akun di atas untuk mengisi email & password secara otomatis.
               </p>
             </div>
           </div>
