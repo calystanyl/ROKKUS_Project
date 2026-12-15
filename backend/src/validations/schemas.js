@@ -1,10 +1,15 @@
 const Joi = require('joi');
 
 const loginSchema = Joi.object({
-  username: Joi.string().trim().required().messages({
-    'string.empty': 'Username wajib diisi',
-    'any.required': 'Username wajib diisi',
-  }),
+  email: Joi.string()
+    .trim()
+    .email({ tlds: { allow: false } })
+    .required()
+    .messages({
+      'string.empty': 'Email wajib diisi',
+      'string.email': 'Format email tidak valid',
+      'any.required': 'Email wajib diisi',
+    }),
   password: Joi.string().required().messages({
     'string.empty': 'Password wajib diisi',
     'any.required': 'Password wajib diisi',
@@ -12,6 +17,7 @@ const loginSchema = Joi.object({
 });
 
 const createStockSchema = Joi.object({
+  kode_barang: Joi.string().trim().max(50).allow('', null).optional(),
   nama_barang: Joi.string().trim().min(2).max(100).required().messages({
     'string.empty': 'Nama barang wajib diisi',
     'any.required': 'Nama barang wajib diisi',
@@ -34,9 +40,13 @@ const createStockSchema = Joi.object({
   }),
   penanda: Joi.string().trim().max(50).allow('', null).default(''),
   status_manual: Joi.string().valid('Aman', 'Hampir Habis', 'Habis').default('Aman'),
+  harga: Joi.number().min(0).allow(null).optional(),
+  harga_jual: Joi.number().min(0).allow(null).optional(),
+  harga_beli: Joi.number().min(0).allow(null).optional(),
 });
 
 const updateStockSchema = Joi.object({
+  kode_barang: Joi.string().trim().max(50).allow('', null),
   nama_barang: Joi.string().trim().min(2).max(100),
   kategori: Joi.string().trim().min(2).max(50),
   satuan: Joi.string().trim().min(1).max(20),
@@ -47,11 +57,15 @@ const updateStockSchema = Joi.object({
   status_manual: Joi.string().valid('Aman', 'Hampir Habis', 'Habis').messages({
     'any.only': 'Status manual harus bernilai "Aman", "Hampir Habis", atau "Habis"',
   }),
+  harga: Joi.number().min(0).allow(null),
+  harga_jual: Joi.number().min(0).allow(null),
+  harga_beli: Joi.number().min(0).allow(null),
 }).min(1).messages({
   'object.min': 'Minimal satu field harus diisi untuk memperbarui data barang',
 });
 
 const createTransactionSchema = Joi.object({
+  kode_transaksi: Joi.string().trim().max(50).allow('', null).optional(),
   item_id: Joi.number().integer().positive().required().messages({
     'number.base': 'ID barang harus berupa angka',
     'any.required': 'Barang wajib dipilih',
@@ -69,6 +83,7 @@ const createTransactionSchema = Joi.object({
     'number.base': 'Harga pembelian harus berupa angka',
     'number.min': 'Harga pembelian tidak boleh negatif',
   }),
+  total_nominal: Joi.number().min(0).allow(null).optional(),
   satuan_beli: Joi.string()
     .trim()
     .lowercase()
@@ -88,9 +103,65 @@ const createTransactionSchema = Joi.object({
   catatan: Joi.string().trim().max(255).allow('', null).default(''),
 });
 
+const dailyNoteSchema = Joi.object({
+  date: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .messages({
+      'string.pattern.base': 'Format tanggal harus YYYY-MM-DD',
+    }),
+  stokBahanTerhitung: Joi.array()
+    .items(
+      Joi.object({
+        nama: Joi.string().trim().allow('').required(),
+        sisa: Joi.number().min(0).default(0),
+        dari: Joi.number().min(0).default(0),
+      })
+    )
+    .default([]),
+  barangKosong: Joi.array().items(Joi.string().trim().allow('')).default([]),
+  pengeluaran: Joi.array()
+    .items(
+      Joi.object({
+        keterangan: Joi.string().trim().allow('').required(),
+        kategori: Joi.string().trim().default('Operasional'),
+        nominal: Joi.number().min(0).default(0),
+      })
+    )
+    .default([]),
+  uangCash: Joi.number().min(0).default(0),
+  modalKembalianAwal: Joi.number().min(0).default(0),
+  transfer: Joi.number().min(0).default(0),
+  rotiTerjual: Joi.number().min(0).allow(null).optional(),
+  roti_terjual: Joi.number().min(0).allow(null).optional(),
+  total_barang_keluar: Joi.number().min(0).allow(null).optional(),
+  catatan: Joi.string().trim().max(1000).allow('', null).default(''),
+  createdBy: Joi.string().trim().max(100).allow('', null).optional(),
+});
+
+const chatAssistantSchema = Joi.object({
+  message: Joi.string().trim().min(2).max(500).required().messages({
+    'string.empty': 'Pertanyaan tidak boleh kosong',
+    'string.min': 'Pertanyaan minimal 2 karakter',
+    'string.max': 'Pertanyaan maksimal 500 karakter',
+    'any.required': 'Pertanyaan wajib diisi',
+  }),
+  category_filter: Joi.string().trim().max(50).allow('', null).optional(),
+  status_filter: Joi.string()
+    .trim()
+    .uppercase()
+    .valid('SAFE', 'LOW', 'EMPTY')
+    .allow('', null)
+    .optional(),
+  session_id: Joi.string().trim().max(100).allow('', null).optional(),
+  store_name: Joi.string().trim().max(100).allow('', null).optional(),
+});
+
 module.exports = {
   loginSchema,
   createStockSchema,
   updateStockSchema,
   createTransactionSchema,
+  dailyNoteSchema,
+  chatAssistantSchema,
 };

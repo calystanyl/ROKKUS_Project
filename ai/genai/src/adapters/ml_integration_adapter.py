@@ -54,6 +54,18 @@ class MLServiceClient:
         self.mock_mode = mock_mode
         self.mock_response_generator = mock_response_generator
 
+    def _build_headers(self) -> dict[str, str]:
+        """Menambahkan header X-Internal-API-Key jika ML_INTERNAL_API_KEY dikonfigurasi."""
+        import os
+        ml_key = os.getenv("ML_INTERNAL_API_KEY", "").strip()
+        if not ml_key:
+            try:
+                from ..core.config import settings
+                ml_key = (getattr(settings, "ML_INTERNAL_API_KEY", None) or "").strip()
+            except Exception:
+                ml_key = ""
+        return {"X-Internal-API-Key": ml_key} if ml_key else {}
+
     def predict_status(self, request: MLPredictRequest) -> MLPredictResponse:
         """Memanggil endpoint POST /ml/predict-status atau menghasilkan mock response."""
         if self.mock_mode:
@@ -68,6 +80,7 @@ class MLServiceClient:
                 res = client.post(
                     f"{self.base_url}/ml/predict-status",
                     json=request.model_dump(),
+                    headers=self._build_headers(),
                 )
                 if res.status_code == 200:
                     return MLPredictResponse(**res.json())
@@ -128,6 +141,7 @@ class MLServiceClient:
                 res = client.post(
                     f"{self.base_url}/ml/forecast-stock",
                     json=request.model_dump(),
+                    headers=self._build_headers(),
                 )
                 if res.status_code == 200:
                     return MLForecastResponse(**res.json())

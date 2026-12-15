@@ -5,6 +5,8 @@ import { getTodayDateString } from '../utils/date';
 const findBreadItem = (items = []) =>
   items.find(
     (i) =>
+      i.kode_barang === 'RM001' ||
+      i.kode_barang === 'BB001' ||
       i.kategori === 'bahan_utama' ||
       i.nama_barang?.toLowerCase().includes('roti hijau pandan')
   );
@@ -55,7 +57,9 @@ export const stockService = {
 
     return {
       id: bread.id,
+      kodeBarang: bread.kode_barang || null,
       name: bread.nama_barang,
+      unit: bread.satuan || 'pcs',
       stock: Number(bread.stok_terkini ?? 0),
       initialStock: Number(bread.stok_awal ?? 0),
       masukHariIni: Number(masukHariIni ?? 0),

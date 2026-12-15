@@ -71,12 +71,18 @@ const seedFromFrontend = async () => {
 
     await client.query('BEGIN');
 
-    // Pastikan kolom penanda dan status_manual tersedia
+    // Pastikan kolom penanda, status_manual, dan harga_jual tersedia
     await client.query(
       "ALTER TABLE items ADD COLUMN IF NOT EXISTS penanda VARCHAR(50) DEFAULT ''"
     );
     await client.query(
       "ALTER TABLE items ADD COLUMN IF NOT EXISTS status_manual VARCHAR(30) DEFAULT 'Aman'"
+    );
+    await client.query(
+      'ALTER TABLE items ADD COLUMN IF NOT EXISTS harga_jual NUMERIC(12, 2) DEFAULT NULL'
+    );
+    await client.query(
+      'ALTER TABLE items ADD COLUMN IF NOT EXISTS harga NUMERIC(12, 2) DEFAULT NULL'
     );
 
     // Ambil ID akun pemilik yang sudah ada di tabel users
@@ -96,9 +102,12 @@ const seedFromFrontend = async () => {
       console.log('Mode --reset aktif: data stock_transactions dan items dibersihkan sebelum seeding.');
     }
 
-    const existingItemsRes = await client.query('SELECT id, nama_barang FROM items');
-    const existingByName = new Map(
-      existingItemsRes.rows.map((r) => [String(r.nama_barang).trim().toLowerCase(), r.id])
+    const existingItemsRes = await client.query('SELECT id, nama_barang, kategori FROM items');
+    const existingByCatName = new Map(
+      existingItemsRes.rows.map((r) => [
+        `${String(r.kategori).trim().toLowerCase()}::${String(r.nama_barang).trim().toLowerCase()}`,
+        r.id,
+      ])
     );
 
     // 1. Masukkan Stok Utama Roti Hijau Pandan (jika belum ada)
@@ -110,7 +119,7 @@ const seedFromFrontend = async () => {
     const breadMin = Math.max(0, Math.round(Number(initialBreadStock?.minThreshold ?? 20)));
     const breadName = initialBreadStock?.name || 'Stok Roti Hijau Pandan';
 
-    let breadItemId = existingByName.get(breadName.trim().toLowerCase());
+    let breadItemId = existingByCatName.get(`bahan_utama::${breadName.trim().toLowerCase()}`);
     let insertedItemsCount = 0;
     if (!breadItemId) {
       const breadRes = await client.query(
@@ -120,24 +129,30 @@ const seedFromFrontend = async () => {
         [breadName, breadInitial, breadStock, breadMin]
       );
       breadItemId = breadRes.rows[0].id;
-      existingByName.set(breadName.trim().toLowerCase(), breadItemId);
+      existingByCatName.set(`bahan_utama::${breadName.trim().toLowerCase()}`, breadItemId);
       insertedItemsCount++;
     }
 
-    // 2. Masukkan Seluruh Daftar Menu Gerai (Roti Manis & Roti Asin) jika belum ada
-    const filteredMenus = initialMenuItems.filter(
-      (menu) => menu.category !== 'Tambahan'
-    );
-    for (const menu of filteredMenus) {
-      const key = String(menu.name || '').trim().toLowerCase();
-      if (!key || existingByName.has(key)) continue;
+    // 2. Masukkan Seluruh Daftar Menu Gerai (Roti Manis, Roti Asin, & Tambahan)
+    for (const menu of initialMenuItems) {
+      const cat = menu.category || 'Roti Manis';
+      const key = `${cat.trim().toLowerCase()}::${String(menu.name || '').trim().toLowerCase()}`;
+      const harga = menu.harga !== undefined && menu.harga !== null ? Number(menu.harga) : null;
+      if (!menu.name) continue;
+      if (existingByCatName.has(key)) {
+        await client.query(
+          `UPDATE items SET harga_jual = $1, harga = $1, penanda = $2 WHERE id = $3`,
+          [harga, menu.tag || '', existingByCatName.get(key)]
+        );
+        continue;
+      }
       const res = await client.query(
-        `INSERT INTO items (nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, penanda)
-         VALUES ($1, $2, 'pcs', 0, 0, 0, $3)
+        `INSERT INTO items (nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, harga_jual, harga, penanda)
+         VALUES ($1, $2, 'pcs', 0, 0, 0, $3, $3, $4)
          RETURNING id`,
-        [menu.name, menu.category || 'Roti Manis', menu.tag || '']
+        [menu.name, cat, harga, menu.tag || '']
       );
-      existingByName.set(key, res.rows[0].id);
+      existingByCatName.set(key, res.rows[0].id);
       insertedItemsCount++;
     }
 
@@ -169,7 +184,7 @@ const seedFromFrontend = async () => {
           ? String(top.unit).trim().toLowerCase()
           : 'pack');
 
-      let toppingItemId = existingByName.get(key);
+      let toppingItemId = existingByCatName.get(`topping::${key}`);
       if (!toppingItemId) {
         const topRes = await client.query(
           `INSERT INTO items (nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, status_manual)
@@ -178,7 +193,7 @@ const seedFromFrontend = async () => {
           [top.name, normalizedUnit, currentStock, minThreshold, statusManual]
         );
         toppingItemId = topRes.rows[0].id;
-        existingByName.set(key, toppingItemId);
+        existingByCatName.set(`topping::${key}`, toppingItemId);
         insertedItemsCount++;
       }
 

@@ -74,6 +74,9 @@ test('stockController CRUD (getStockById, createStock, deleteStock) tidak error 
     loaded: true,
     exports: {
       query: async (sql) => {
+        if (sql.includes('LOWER(TRIM(nama_barang))')) {
+          return { rowCount: 0, rows: [] };
+        }
         if (sql.includes('DELETE')) {
           return { rowCount: 1, rows: [{ id: 1, nama_barang: 'Roti Coklat' }] };
         }

@@ -1,0 +1,14 @@
+{
+  "name": "rokkus-project",
+  "private": true,
+  "scripts": {
+    "dev:ml": "cd ai/ml && .venv\\Scripts\\python.exe -m uvicorn src.api:app --host 127.0.0.1 --port 8001 --reload",
+    "dev:genai": "cd ai/genai && .venv\\Scripts\\python.exe -m uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload",
+    "dev:be": "npm --prefix backend run dev",
+    "dev:fe": "npm --prefix frontend run dev",
+    "dev": "concurrently -k -n ML,GENAI,BE,FE -c magenta,cyan,green,yellow \"npm run dev:ml\" \"npm run dev:genai\" \"npm run dev:be\" \"npm run dev:fe\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

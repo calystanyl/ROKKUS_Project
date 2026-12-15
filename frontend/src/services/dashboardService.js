@@ -4,10 +4,20 @@ import { getTodayDateString } from '../utils/date';
 
 const MENU_CATEGORIES = ['Roti Manis', 'Roti Asin'];
 
-const roundMaxOneDecimal = (val) => {
+const roundWhole = (val) => {
   const num = Number(val);
   if (!Number.isFinite(num)) return 0;
-  return Math.round(num * 10) / 10;
+  return Math.max(0, Math.round(num));
+};
+
+const isPrimaryBreadItem = (entry) => {
+  const kategori = String(entry?.kategori || entry?.category || '')
+    .trim()
+    .toLowerCase();
+  const name = String(entry?.nama_barang || entry?.rasa || entry?.name || '')
+    .trim()
+    .toLowerCase();
+  return kategori === 'bahan_utama' || name.includes('roti hijau pandan');
 };
 
 const formatHumanAiSummary = (rawSummary) => {
@@ -15,6 +25,10 @@ const formatHumanAiSummary = (rawSummary) => {
 
   const cleaned = rawSummary
     .replace(/^Ringkasan Stok Harian\s*\([^)]*\)\s*(?:untuk\s+[^:]+)?:\s*/i, '')
+    .replace(/\[NO_ACTION\]/gi, '')
+    .replace(/\bModel\s*:\s*[\d.a-zA-Z_-]+/gi, '')
+    .replace(/\bHorizon\s+H\+\d+\b/gi, '')
+    .replace(/\s*\((?:==|<=|>=|<|>|=)\s*[^)]+\)/g, '')
     .replace(/\bEMPTY\s*\(habis\)/gi, 'habis')
     .replace(/\bLOW\s*\(menipis\)/gi, 'menipis')
     .replace(/\bSAFE\s*\(aman\)/gi, 'aman')
@@ -202,12 +216,15 @@ export const dashboardService = {
       throw new Error(ai?.message || 'Layanan AI tidak tersedia saat ini.');
     }
 
-    const stockById = new Map(daftarStok.map((item) => [String(item.id), item]));
+    const physicalStok = daftarStok.filter((item) =>
+      ['bahan_utama', 'topping'].includes(String(item.kategori || '').toLowerCase())
+    );
+    const stockById = new Map(physicalStok.map((item) => [String(item.id), item]));
     const stockByName = new Map(
-      daftarStok.map((item) => [String(item.nama_barang || '').trim().toLowerCase(), item])
+      physicalStok.map((item) => [String(item.nama_barang || '').trim().toLowerCase(), item])
     );
 
-    const resolveUnit = (entry) => {
+    const resolveMatchedItem = (entry) => {
       const matchedById =
         entry.id_barang !== undefined && entry.id_barang !== null
           ? stockById.get(String(entry.id_barang))
@@ -217,35 +234,59 @@ export const dashboardService = {
       const nameKey = String(entry.nama_barang || entry.rasa || '')
         .trim()
         .toLowerCase();
-      const matchedItem = matchedById || stockByName.get(nameKey) || null;
+      return matchedById || stockByName.get(nameKey) || null;
+    };
+
+    const resolveUnit = (entry, matchedItem) => {
       return entry.unit || entry.satuan || matchedItem?.satuan || 'pcs';
     };
 
+    const URGENCY_RANK = { habis: 0, empty: 0, menipis: 1, low: 1, aman: 2, safe: 2 };
+    const getRank = (st) => {
+      const k = String(st || '').trim().toLowerCase();
+      return Object.prototype.hasOwnProperty.call(URGENCY_RANK, k) ? URGENCY_RANK[k] : 2;
+    };
+
+    const compareMlPriority = (a, b, statusKey) => {
+      const aPrimary = isPrimaryBreadItem(a) ? 0 : 1;
+      const bPrimary = isPrimaryBreadItem(b) ? 0 : 1;
+      if (aPrimary !== bPrimary) return aPrimary - bPrimary;
+
+      const rankDiff = getRank(a[statusKey]) - getRank(b[statusKey]);
+      if (rankDiff !== 0) return rankDiff;
+
+      return String(a.nama_barang || a.rasa || '').localeCompare(
+        String(b.nama_barang || b.rasa || '')
+      );
+    };
+
     const normalizedPredictions = Array.isArray(ai.ml_predictions)
-      ? ai.ml_predictions.map((pred) => ({
-          ...pred,
-          unit: resolveUnit(pred),
-        }))
+      ? ai.ml_predictions
+          .map((pred) => {
+            const matchedItem = resolveMatchedItem(pred);
+            return {
+              ...pred,
+              kategori: matchedItem?.kategori || pred.kategori || null,
+              unit: resolveUnit(pred, matchedItem),
+            };
+          })
+          .sort((a, b) => compareMlPriority(a, b, 'status'))
       : [];
 
     const normalizedForecasts = Array.isArray(ai.ml_forecasts)
-      ? ai.ml_forecasts.map((fc) => {
-          const unit = resolveUnit(fc);
-          const isPcs =
-            String(unit).toLowerCase() === 'pcs' ||
-            String(fc.nama_barang || '').toLowerCase().includes('roti');
-          const formatVal = (val) => {
-            const num = Number(val);
-            if (!Number.isFinite(num)) return 0;
-            return isPcs ? Math.round(num) : roundMaxOneDecimal(num);
-          };
-          return {
-            ...fc,
-            unit,
-            predicted_stock: formatVal(fc.predicted_stock),
-            batas_minimum: formatVal(fc.batas_minimum),
-          };
-        })
+      ? ai.ml_forecasts
+          .map((fc) => {
+            const matchedItem = resolveMatchedItem(fc);
+            const unit = resolveUnit(fc, matchedItem);
+            return {
+              ...fc,
+              kategori: matchedItem?.kategori || fc.kategori || null,
+              unit,
+              predicted_stock: roundWhole(fc.predicted_stock),
+              batas_minimum: roundWhole(fc.batas_minimum),
+            };
+          })
+          .sort((a, b) => compareMlPriority(a, b, 'predicted_status'))
       : [];
 
     return {
@@ -256,10 +297,32 @@ export const dashboardService = {
       summary:
         formatHumanAiSummary(ai.ringkasan_harian) ||
         'Prediksi Machine Learning berhasil dimuat dari layanan AI.',
+      statusCounts: ai.status_counts || null,
       recommendations: Array.isArray(ai.saran_aksi) ? ai.saran_aksi : [],
       mlPredictions: normalizedPredictions,
       mlForecasts: normalizedForecasts,
       meta: ai.meta_genai || null,
+    };
+  },
+
+  async getActualStockAnalysis() {
+    if (USE_MOCK) {
+      return {
+        status: 'success',
+        summary:
+          'Analisis stok bahan baku aktual UMKM ROKKUS (Desember 2026) dimuat dalam mode simulasi.',
+        items: [],
+        is_synthetic: false,
+        source: 'mock_actual_dec2026',
+        provider: 'mock',
+      };
+    }
+
+    const res = await apiRequest('/dashboard/actual-analysis');
+    const payload = res?.data || res;
+    return {
+      ...payload,
+      summary: formatHumanAiSummary(payload?.summary || '') || payload?.summary || '',
     };
   },
 };

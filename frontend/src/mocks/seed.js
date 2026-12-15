@@ -23,40 +23,39 @@ export const initialBreadStock = {
 };
 
 export const initialMenuItems = [
-  // Roti Manis (harga opsional fiktif untuk estimasi omzet di /keuangan/omzet)
-  { id: 'm-1', name: 'Lotus Biscoff', category: 'Roti Manis', tag: 'Baru', todaySales: 2, harga: 18000 },
-  { id: 'm-2', name: 'Coklat Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 10, harga: 15000 },
-  { id: 'm-3', name: 'Coklat Kacang', category: 'Roti Manis', tag: null, todaySales: 3, harga: 14000 },
-  { id: 'm-4', name: 'Nutella Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 7, harga: 17000 },
-  { id: 'm-5', name: 'Silverqueen Keju', category: 'Roti Manis', tag: null, todaySales: 2, harga: 17000 },
-  { id: 'm-6', name: 'Ovomaltine Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 4, harga: 18000 },
-  { id: 'm-7', name: 'Srikaya', category: 'Roti Manis', tag: 'Best Seller', todaySales: 2, harga: 13000 },
-  { id: 'm-8', name: 'Coklat Crunchy', category: 'Roti Manis', tag: 'Best Seller', todaySales: 14, harga: 15000 },
-  { id: 'm-9', name: 'Keju', category: 'Roti Manis', tag: null, todaySales: 0, harga: null },
-  { id: 'm-10', name: 'Strawberry', category: 'Roti Manis', tag: null, todaySales: 0, harga: null },
-  { id: 'm-11', name: 'Blueberry', category: 'Roti Manis', tag: null, todaySales: 0, harga: null },
-  { id: 'm-12', name: 'Tiramisu', category: 'Roti Manis', tag: null, todaySales: 0, harga: 14000 },
-  { id: 'm-13', name: 'Greentea', category: 'Roti Manis', tag: null, todaySales: 0, harga: 14000 },
-  { id: 'm-14', name: 'Kacang (Peanut Butter)', category: 'Roti Manis', tag: null, todaySales: 0, harga: 13000 },
-  { id: 'm-15', name: 'Nutella', category: 'Roti Manis', tag: null, todaySales: 0, harga: 16000 },
-  { id: 'm-16', name: 'Silverqueen', category: 'Roti Manis', tag: null, todaySales: 0, harga: 16000 },
-  { id: 'm-17', name: 'Ovomaltine', category: 'Roti Manis', tag: null, todaySales: 0, harga: 17000 },
+  // Roti Manis (16 Menu sesuai poster terbaru ROKKUS)
+  { id: 'm-1', name: 'Pistachio Kunafa', category: 'Roti Manis', tag: 'Baru', todaySales: 3, harga: 18000 },
+  { id: 'm-2', name: 'Lotus Biscoff', category: 'Roti Manis', tag: 'Baru', todaySales: 2, harga: 18000 },
+  { id: 'm-3', name: 'Coklat Crunchy Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 10, harga: 14000 },
+  { id: 'm-4', name: 'Coklat Crunchy Kacang', category: 'Roti Manis', tag: null, todaySales: 3, harga: 15000 },
+  { id: 'm-5', name: 'Nutella Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 7, harga: 18000 },
+  { id: 'm-6', name: 'Srikaya', category: 'Roti Manis', tag: null, todaySales: 2, harga: 11000 },
+  { id: 'm-7', name: 'Coklat Crunchy', category: 'Roti Manis', tag: 'Best Seller', todaySales: 14, harga: 11000 },
+  { id: 'm-8', name: 'Keju', category: 'Roti Manis', tag: 'Best Seller', todaySales: 3, harga: 11000 },
+  { id: 'm-9', name: 'Strawberry', category: 'Roti Manis', tag: null, todaySales: 0, harga: 11000 },
+  { id: 'm-10', name: 'Blueberry', category: 'Roti Manis', tag: null, todaySales: 0, harga: 11000 },
+  { id: 'm-11', name: 'Tiramisu', category: 'Roti Manis', tag: null, todaySales: 0, harga: 11000 },
+  { id: 'm-12', name: 'Greentea', category: 'Roti Manis', tag: null, todaySales: 0, harga: 12000 },
+  { id: 'm-13', name: 'Kacang (Peanut Butter)', category: 'Roti Manis', tag: null, todaySales: 0, harga: 12000 },
+  { id: 'm-14', name: 'Nutella', category: 'Roti Manis', tag: 'Best Seller', todaySales: 0, harga: 15000 },
+  { id: 'm-15', name: 'Silverqueen', category: 'Roti Manis', tag: null, todaySales: 0, harga: 18000 },
+  { id: 'm-16', name: 'Ovomaltine', category: 'Roti Manis', tag: 'Best Seller', todaySales: 0, harga: 20000 },
 
-  // Roti Asin
-  { id: 'm-18', name: 'Telur Mayo', category: 'Roti Asin', tag: 'Best Seller', todaySales: 6, harga: 14000 },
-  { id: 'm-19', name: 'Sosis Mayo', category: 'Roti Asin', tag: null, todaySales: 0, harga: 15000 },
-  { id: 'm-20', name: 'Telur Sosis Mayo', category: 'Roti Asin', tag: null, todaySales: 0, harga: 17000 },
-  { id: 'm-21', name: 'Beef Mayo', category: 'Roti Asin', tag: 'Best Seller', todaySales: 5, harga: 16000 },
-  { id: 'm-22', name: 'Beef Sosis Mayo', category: 'Roti Asin', tag: null, todaySales: 0, harga: 18000 },
-  { id: 'm-23', name: 'Telur Beef', category: 'Roti Asin', tag: null, todaySales: 0, harga: 17000 },
-  { id: 'm-24', name: 'Double Beef', category: 'Roti Asin', tag: null, todaySales: 0, harga: null },
-  { id: 'm-25', name: 'Telur Beef Sosis', category: 'Roti Asin', tag: 'Best Seller', todaySales: 0, harga: 19000 },
+  // Roti Asin (8 Menu sesuai poster terbaru ROKKUS)
+  { id: 'm-17', name: 'Telur Mayo', category: 'Roti Asin', tag: 'Best Seller', todaySales: 6, harga: 11000 },
+  { id: 'm-18', name: 'Sosis Mayo', category: 'Roti Asin', tag: null, todaySales: 0, harga: 13000 },
+  { id: 'm-19', name: 'Telor Sosis Mayo', category: 'Roti Asin', tag: 'Best Seller', todaySales: 0, harga: 14000 },
+  { id: 'm-20', name: 'Beef Mayo', category: 'Roti Asin', tag: null, todaySales: 5, harga: 15000 },
+  { id: 'm-21', name: 'Beef Sosis Mayo', category: 'Roti Asin', tag: null, todaySales: 0, harga: 17000 },
+  { id: 'm-22', name: 'Telur Beef', category: 'Roti Asin', tag: null, todaySales: 0, harga: 18000 },
+  { id: 'm-23', name: 'Double Beef', category: 'Roti Asin', tag: 'Best Seller', todaySales: 0, harga: 19000 },
+  { id: 'm-24', name: 'Telur Beef Sosis', category: 'Roti Asin', tag: 'Best Seller', todaySales: 0, harga: 19000 },
 
-  // Tambahan
-  { id: 'm-26', name: 'Keju Slice', category: 'Tambahan', tag: 'Baru', todaySales: 3, harga: null },
-  { id: 'm-27', name: 'Keju Parut', category: 'Tambahan', tag: 'Best Seller', todaySales: 8, harga: null },
-  { id: 'm-28', name: 'Telur', category: 'Tambahan', tag: null, todaySales: 2, harga: null },
-  { id: 'm-29', name: 'Selai Lain', category: 'Tambahan', tag: null, todaySales: 1, harga: null },
+  // Tambahan (4 Menu Add-On sesuai poster terbaru ROKKUS)
+  { id: 'm-25', name: 'Keju Slice', category: 'Tambahan', tag: null, todaySales: 3, harga: 2000 },
+  { id: 'm-26', name: 'Keju Parut', category: 'Tambahan', tag: 'Best Seller', todaySales: 8, harga: 3000 },
+  { id: 'm-27', name: 'Telur', category: 'Tambahan', tag: null, todaySales: 2, harga: 3000 },
+  { id: 'm-28', name: 'Selai Lain', category: 'Tambahan', tag: null, todaySales: 1, harga: 3000 },
 ];
 
 export const initialToppings = [

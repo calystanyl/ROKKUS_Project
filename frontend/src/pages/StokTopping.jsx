@@ -22,7 +22,6 @@ import {
   TOPPING_UNITS,
   FEATURES,
   COUNTABLE_INGREDIENT_PRESETS,
-  COUNTABLE_INGREDIENT_ALIASES,
 } from '../config/constants';
 import {
   Plus,
@@ -67,6 +66,16 @@ export default function StokTopping() {
   // Search & Status Filter
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+
+  // Add New Topping Modal State (Pemilik Only)
+  const [isAddToppingModalOpen, setIsAddToppingModalOpen] = useState(false);
+  const [newToppingForm, setNewToppingForm] = useState({
+    name: '',
+    unit: 'kg',
+    status: TOPPING_STATUS.AMAN,
+  });
+  const [addToppingError, setAddToppingError] = useState('');
+  const [isSavingNewTopping, setIsSavingNewTopping] = useState(false);
 
   // Purchase Modal State (Pemilik Only)
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
@@ -115,51 +124,33 @@ export default function StokTopping() {
     loadToppings();
   }, []);
 
-  // Pisahkan Bahan Non-Hitung dari Bahan Terhitung (termasuk alias seperti Telur / Telur Ayam)
-  const countableSet = useMemo(() => {
-    const set = new Set(COUNTABLE_INGREDIENT_ALIASES.map((n) => n.trim().toLowerCase()));
-    (latestNote?.stokBahanTerhitung || []).forEach((row) => {
-      const n = String(row?.nama || '').trim().toLowerCase();
-      if (n) set.add(n);
-    });
-    return set;
-  }, [latestNote]);
-
-  const nonCountableToppings = useMemo(() => {
-    if (!FEATURES.FINANCE) return toppings;
-    return toppings.filter(
-      (top) => !countableSet.has(String(top.name || '').trim().toLowerCase())
-    );
-  }, [toppings, countableSet]);
-
-  // Filtered Toppings (hanya Bahan Non-Hitung saat FEATURES.FINANCE aktif)
+  // Tampilkan seluruh item berkategori 'topping' pada tabel utama (termasuk Telur Ayam, Sosis, Keju Slice, dan item baru)
   const filteredToppings = useMemo(() => {
-    return nonCountableToppings.filter((top) => {
-      const matchSearch = (top.name || '')
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    return toppings.filter((top) => {
+      const matchSearch = (top.name || '').toLowerCase().includes(q);
       const itemStatus = formatManualStatus(top.status);
       const matchStatus =
         statusFilter === 'Semua' ? true : itemStatus === statusFilter;
       return matchSearch && matchStatus;
     });
-  }, [nonCountableToppings, searchQuery, statusFilter]);
+  }, [toppings, searchQuery, statusFilter]);
 
-  // Status counters dihitung dari Bahan Non-Hitung yang tersisa
+  // Status counters dihitung dari seluruh item topping di tabel utama
   const statusCounts = useMemo(() => {
     return {
-      Semua: nonCountableToppings.length,
-      [TOPPING_STATUS.AMAN]: nonCountableToppings.filter(
+      Semua: toppings.length,
+      [TOPPING_STATUS.AMAN]: toppings.filter(
         (t) => formatManualStatus(t.status) === TOPPING_STATUS.AMAN
       ).length,
-      [TOPPING_STATUS.HAMPIR_HABIS]: nonCountableToppings.filter(
+      [TOPPING_STATUS.HAMPIR_HABIS]: toppings.filter(
         (t) => formatManualStatus(t.status) === TOPPING_STATUS.HAMPIR_HABIS
       ).length,
-      [TOPPING_STATUS.HABIS]: nonCountableToppings.filter(
+      [TOPPING_STATUS.HABIS]: toppings.filter(
         (t) => formatManualStatus(t.status) === TOPPING_STATUS.HABIS
       ).length,
     };
-  }, [nonCountableToppings]);
+  }, [toppings]);
 
   // Perubahan Status Manual oleh Pemilik
   const handleStatusChange = async (toppingId, newStatus) => {
@@ -209,6 +200,46 @@ export default function StokTopping() {
     }
   };
 
+  const openAddToppingModal = () => {
+    setNewToppingForm({
+      name: '',
+      unit: 'kg',
+      status: TOPPING_STATUS.AMAN,
+    });
+    setAddToppingError('');
+    setIsAddToppingModalOpen(true);
+  };
+
+  const handleSaveNewTopping = async (e) => {
+    e.preventDefault();
+    const cleanName = newToppingForm.name.trim();
+    if (!cleanName) {
+      setAddToppingError('Nama topping wajib diisi');
+      return;
+    }
+
+    try {
+      setIsSavingNewTopping(true);
+      const created = await toppingService.createTopping({
+        name: cleanName,
+        unit: newToppingForm.unit,
+        status: newToppingForm.status,
+      });
+      await loadToppings();
+      setPurchaseForm((prev) => ({
+        ...prev,
+        toppingId: created.id,
+        unit: created.unit || newToppingForm.unit,
+      }));
+      setIsAddToppingModalOpen(false);
+      addToast(`Topping "${created.name}" berhasil ditambahkan!`, 'success');
+    } catch (err) {
+      setAddToppingError(err?.message || 'Gagal menambahkan topping baru.');
+    } finally {
+      setIsSavingNewTopping(false);
+    }
+  };
+
   // Open Catat Pembelian Modal
   const openPurchaseModal = (toppingId = '') => {
     const targetId = toppingId || toppings[0]?.id || '';
@@ -255,10 +286,6 @@ export default function StokTopping() {
       return;
     }
 
-    const currentManualStatuses = new Map(
-      toppings.map((t) => [t.id, formatManualStatus(t.status)])
-    );
-
     try {
       setIsSavingPurchase(true);
       await toppingService.createToppingPurchase({
@@ -270,12 +297,7 @@ export default function StokTopping() {
         recordedBy: user?.name || 'Pemilik ROKKUS',
       });
 
-      const data = await toppingService.getToppings();
-      const refreshed = (Array.isArray(data) ? data : []).map((item) => ({
-        ...item,
-        status: currentManualStatuses.get(item.id) || formatManualStatus(item.status),
-      }));
-      setToppings(refreshed);
+      await loadToppings();
 
       setIsPurchaseModalOpen(false);
       addToast('Pembelian topping berhasil dicatat!', 'success');
@@ -322,14 +344,24 @@ export default function StokTopping() {
 
         {/* Pemilik CTA */}
         {isPemilik && (
-          <button
-            type="button"
-            onClick={() => openPurchaseModal()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-brand-light hover:bg-brand-lightHover text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Catat Pembelian</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openAddToppingModal}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-brand-cream text-brand-dark border border-slate-200 rounded-xl text-sm font-bold shadow-2xs transition-all active:scale-95"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Topping</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPurchaseModal()}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-brand-light hover:bg-brand-lightHover text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Catat Pembelian</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -451,13 +483,13 @@ export default function StokTopping() {
         </div>
       )}
 
-      {/* Filter Toolbar: Status tabs & Search (Bahan Non-Hitung) */}
+      {/* Filter Toolbar: Status tabs & Search (Daftar Seluruh Stok Topping) */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
         {FEATURES.FINANCE && (
           <div className="pb-2 border-b border-slate-100">
-            <h2 className="text-lg font-bold text-slate-800">Bahan Non-Hitung</h2>
+            <h2 className="text-lg font-bold text-slate-800">Daftar Stok Topping & Bahan Baku</h2>
             <p className="text-xs text-slate-500">
-              Status manual (Aman / Hampir Habis / Habis) dan riwayat pembelian belanja bahan
+              Status ketersediaan manual (Aman / Hampir Habis / Habis) dan riwayat pembelian terakhir seluruh item topping
             </p>
           </div>
         )}
@@ -645,7 +677,7 @@ export default function StokTopping() {
                         {lastPurchase ? (
                           <div>
                             <div>
-                              {lastPurchase.qty}{' '}
+                              {Number(lastPurchase.qty ?? 0)}{' '}
                               <span className="text-xs font-normal text-slate-500">
                                 {lastPurchase.unit}
                               </span>
@@ -689,6 +721,100 @@ export default function StokTopping() {
           </div>
         )}
       </div>
+
+      {/* Modal: Tambah Topping Baru (Pemilik Only) */}
+      {isPemilik && (
+        <Modal
+          isOpen={isAddToppingModalOpen}
+          onClose={() => setIsAddToppingModalOpen(false)}
+          title="Tambah Item Topping Baru"
+          icon={Layers}
+        >
+          <form onSubmit={handleSaveNewTopping} className="space-y-4">
+            {addToppingError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                <span>{addToppingError}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Nama Topping / Bahan <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={newToppingForm.name}
+                onChange={(e) => {
+                  setNewToppingForm({ ...newToppingForm, name: e.target.value });
+                  if (addToppingError) setAddToppingError('');
+                }}
+                placeholder="Contoh: Telur, Selai Pistachio"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-light text-sm font-medium"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Satuan Dasar
+                </label>
+                <select
+                  value={newToppingForm.unit}
+                  onChange={(e) =>
+                    setNewToppingForm({ ...newToppingForm, unit: e.target.value })
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-light text-sm font-medium bg-white"
+                >
+                  {TOPPING_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Status Awal
+                </label>
+                <select
+                  value={newToppingForm.status}
+                  onChange={(e) =>
+                    setNewToppingForm({ ...newToppingForm, status: e.target.value })
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-light text-sm font-medium bg-white"
+                >
+                  <option value={TOPPING_STATUS.AMAN}>Aman</option>
+                  <option value={TOPPING_STATUS.HAMPIR_HABIS}>Hampir Habis</option>
+                  <option value={TOPPING_STATUS.HABIS}>Habis</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsAddToppingModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingNewTopping}
+                className="px-5 py-2 rounded-xl bg-brand-light hover:bg-brand-lightHover disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
+              >
+                {isSavingNewTopping && (
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                )}
+                <span>Simpan Topping</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Modal: Catat Pembelian Topping (Pemilik Only) */}
       {isPemilik && (

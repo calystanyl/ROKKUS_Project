@@ -1,30 +1,52 @@
 """Endpoint untuk interaksi AI Inventory Assistant."""
 
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from ....core.config import settings
+from ....core.security import verify_internal_api_key
 from ....repositories.mock_inventory import MockInventoryRepository
 from ....services.assistant_service import AssistantService
+from ....services.gemini_summary_llm import GeminiSummaryLLMService
 from ....services.mock_llm import MockLLMService
 from ....schemas.chat import ChatRequest, ChatResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/assistant", tags=["Assistant"])
 
 
 def get_assistant_service() -> AssistantService:
-    """Dependency provider untuk AssistantService dengan Mock implementation.
-
-    Desain modular ini memungkinkan penggantian MockLLMService dengan
-    GeminiLLMService di masa depan tanpa memodifikasi endpoint.
-    """
+    """Dependency provider untuk AssistantService (Gemini jika dikonfigurasi, atau Mock)."""
+    is_prod = str(settings.ENVIRONMENT).lower() == "production"
     repo = MockInventoryRepository()
     llm = MockLLMService()
-    return AssistantService(repository=repo, llm_service=llm)
+    summary_llm = None
+    if str(settings.LLM_PROVIDER).lower() == "gemini" and settings.GEMINI_API_KEY:
+        try:
+            chatbot_model_name = (
+                getattr(settings, "GEMINI_CHATBOT_MODEL_NAME", None) or ""
+            ).strip() or settings.GEMINI_MODEL_NAME
+            summary_llm = GeminiSummaryLLMService(
+                api_key=settings.GEMINI_API_KEY,
+                model_name=chatbot_model_name,
+                timeout_seconds=getattr(settings, "GEMINI_TIMEOUT_SECONDS", 10.0),
+            )
+        except Exception as e:
+            logger.warning(f"Gagal menginisialisasi GeminiSummaryLLMService untuk chatbot: {type(e).__name__}")
+    return AssistantService(
+        repository=repo,
+        llm_service=llm,
+        summary_llm_service=summary_llm,
+        allow_mock_fallback=not is_prod,
+    )
 
 
 @router.post(
     "/chat",
     response_model=ChatResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_internal_api_key)],
     summary="Interaksi percakapan dengan AI Inventory Assistant",
     description=(
         "Menerima pertanyaan seputar stok operasional UMKM ROKKUS dan mengembalikan "
@@ -39,14 +61,15 @@ async def chat_with_assistant(
     """Memproses pesan pengguna dan menghasilkan rekomendasi stok."""
     try:
         return await service.handle_chat(request)
-    except FileNotFoundError as e:
+    except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Kesalahan data internal: {str(e)}",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Validasi data gagal: {str(e)}",
         )
-    except Exception as e:
+    except Exception:
+        logger.exception("Terjadi kesalahan internal pada /assistant/chat")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Terjadi kesalahan saat memproses permintaan AI: {str(e)}",
+            detail="Terjadi kesalahan internal saat memproses permintaan asisten.",
         )
 

@@ -10,6 +10,24 @@ const STATUS_SQL = `
   END AS status_dasar
 `;
 
+const SELECT_ITEM_COLUMNS = `
+  id,
+  kode_barang,
+  nama_barang,
+  kategori,
+  satuan,
+  stok_awal,
+  stok_terkini,
+  batas_minimum,
+  COALESCE(harga_jual, harga) AS harga_jual,
+  harga_beli,
+  COALESCE(harga_jual, harga) AS harga,
+  COALESCE(penanda, '') AS penanda,
+  COALESCE(status_manual, 'Aman') AS status_manual,
+  ${STATUS_SQL},
+  updated_at
+`;
+
 // GET /api/v1/stocks
 const getAllStocks = async (req, res) => {
   try {
@@ -23,13 +41,7 @@ const getAllStocks = async (req, res) => {
     }
 
     const query = `
-      SELECT 
-        id, nama_barang, kategori, satuan,
-        stok_awal, stok_terkini, batas_minimum,
-        COALESCE(penanda, '') AS penanda,
-        COALESCE(status_manual, 'Aman') AS status_manual,
-        ${STATUS_SQL},
-        updated_at
+      SELECT ${SELECT_ITEM_COLUMNS}
       FROM items
       ${whereClause}
       ORDER BY id ASC
@@ -56,9 +68,11 @@ const getAllStocks = async (req, res) => {
 const getStockById = async (req, res) => {
   const { id } = req.params;
   try {
+    const isNumericId = /^\d+$/.test(String(id));
     const result = await pool.query(
-      `SELECT id, nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, COALESCE(penanda, '') AS penanda, COALESCE(status_manual, 'Aman') AS status_manual, ${STATUS_SQL}, updated_at
-       FROM items WHERE id = $1`,
+      isNumericId
+        ? `SELECT ${SELECT_ITEM_COLUMNS} FROM items WHERE id = $1`
+        : `SELECT ${SELECT_ITEM_COLUMNS} FROM items WHERE LOWER(kode_barang) = LOWER($1)`,
       [id]
     );
 
@@ -68,6 +82,7 @@ const getStockById = async (req, res) => {
         message: 'Barang tidak ditemukan',
       });
     }
+
     return res.status(200).json({
       status: 'success',
       data: result.rows[0],
@@ -83,30 +98,100 @@ const getStockById = async (req, res) => {
 
 // POST /api/v1/stocks
 const createStock = async (req, res) => {
-  const { nama_barang, kategori, satuan, stok_awal, batas_minimum, penanda, status_manual } = req.body;
+  const {
+    kode_barang,
+    nama_barang,
+    kategori,
+    satuan,
+    stok_awal,
+    batas_minimum,
+    penanda,
+    status_manual,
+    harga,
+    harga_jual,
+    harga_beli,
+  } = req.body;
+
+  const resolvedHargaJual =
+    harga_jual !== undefined ? harga_jual : harga !== undefined ? harga : null;
+  const cleanKode =
+    kode_barang && String(kode_barang).trim() ? String(kode_barang).trim() : null;
+  const cleanNama = String(nama_barang || '').trim();
+  const isMenuCategory = ['roti manis', 'roti asin', 'tambahan'].includes(
+    String(kategori || '').trim().toLowerCase()
+  );
 
   try {
+    const dupCheckQuery = isMenuCategory
+      ? `SELECT id FROM items
+         WHERE LOWER(TRIM(nama_barang)) = LOWER(TRIM($1))
+           AND LOWER(kategori) IN ('roti manis', 'roti asin', 'tambahan')
+         LIMIT 1`
+      : `SELECT id FROM items
+         WHERE LOWER(TRIM(nama_barang)) = LOWER(TRIM($1))
+           AND LOWER(kategori) = LOWER($2)
+         LIMIT 1`;
+    const dupRes = await pool.query(
+      dupCheckQuery,
+      isMenuCategory ? [cleanNama] : [cleanNama, kategori]
+    );
+    if (dupRes.rowCount > 0) {
+      return res.status(400).json({
+        status: 'fail',
+        message: `Menu "${cleanNama}" sudah terdaftar, tidak boleh duplikat.`,
+      });
+    }
+
     const query = `
-      INSERT INTO items (nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, penanda, status_manual)
-      VALUES ($1, $2, $3, $4, $4, $5, $6, $7)
-      RETURNING id, nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, COALESCE(penanda, '') AS penanda, COALESCE(status_manual, 'Aman') AS status_manual, ${STATUS_SQL}, updated_at
+      INSERT INTO items
+        (kode_barang, nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, harga_jual, harga_beli, harga, penanda, status_manual)
+      VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $7, $9, $10)
+      RETURNING ${SELECT_ITEM_COLUMNS}
     `;
 
     const result = await pool.query(query, [
-      nama_barang,
+      cleanKode,
+      cleanNama,
       kategori,
       satuan,
       stok_awal,
       batas_minimum,
+      resolvedHargaJual,
+      harga_beli ?? null,
       penanda || '',
       status_manual || 'Aman',
     ]);
+
+    let created = result.rows[0];
+
+    // Buat kode_barang otomatis jika tidak dikirimkan agar konsisten dengan kode dataset
+    if (!created.kode_barang) {
+      const catLower = String(kategori || '').toLowerCase();
+      const prefix =
+        catLower === 'roti manis' || catLower === 'roti asin'
+          ? 'PR'
+          : catLower === 'tambahan'
+          ? 'AD'
+          : catLower === 'topping'
+          ? 'BB'
+          : 'ITM';
+      const generatedCode = `${prefix}${String(created.id).padStart(3, '0')}`;
+      const codeUpdate = await pool.query(
+        `UPDATE items SET kode_barang = $1 WHERE id = $2 AND kode_barang IS NULL
+         RETURNING ${SELECT_ITEM_COLUMNS}`,
+        [generatedCode, created.id]
+      );
+      if (codeUpdate.rowCount > 0) {
+        created = codeUpdate.rows[0];
+      }
+    }
+
     invalidateAiCache();
 
     return res.status(201).json({
       status: 'success',
       message: 'Barang baru berhasil ditambahkan',
-      data: result.rows[0],
+      data: created,
     });
   } catch (error) {
     console.error('Error createStock:', error);
@@ -120,29 +205,90 @@ const createStock = async (req, res) => {
 // PUT /api/v1/stocks/:id
 const updateStock = async (req, res) => {
   const { id } = req.params;
-  const { nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, penanda, status_manual } = req.body;
+  const {
+    kode_barang,
+    nama_barang,
+    kategori,
+    satuan,
+    stok_awal,
+    stok_terkini,
+    batas_minimum,
+    penanda,
+    status_manual,
+    harga,
+    harga_jual,
+    harga_beli,
+  } = req.body;
 
   try {
-    const beforeRes = await pool.query('SELECT stok_terkini, batas_minimum FROM items WHERE id = $1', [id]);
+    const beforeRes = await pool.query(
+      'SELECT kategori, stok_terkini, batas_minimum FROM items WHERE id = $1',
+      [id]
+    );
     const prevRow = beforeRes.rows[0] || null;
+
+    if (nama_barang !== undefined && String(nama_barang || '').trim()) {
+      const cleanNama = String(nama_barang).trim();
+      const targetCat = kategori || prevRow?.kategori || '';
+      const isMenuCategory = ['roti manis', 'roti asin', 'tambahan'].includes(
+        String(targetCat).trim().toLowerCase()
+      );
+      const dupCheckQuery = isMenuCategory
+        ? `SELECT id FROM items
+           WHERE LOWER(TRIM(nama_barang)) = LOWER(TRIM($1))
+             AND LOWER(kategori) IN ('roti manis', 'roti asin', 'tambahan')
+             AND id <> $2
+           LIMIT 1`
+        : `SELECT id FROM items
+           WHERE LOWER(TRIM(nama_barang)) = LOWER(TRIM($1))
+             AND LOWER(kategori) = LOWER($3)
+             AND id <> $2
+           LIMIT 1`;
+      const dupRes = await pool.query(
+        dupCheckQuery,
+        isMenuCategory ? [cleanNama, id] : [cleanNama, id, targetCat]
+      );
+      if (dupRes.rowCount > 0) {
+        return res.status(400).json({
+          status: 'fail',
+          message: `Menu "${cleanNama}" sudah terdaftar, tidak boleh duplikat.`,
+        });
+      }
+    }
+
+    const hasHargaJual =
+      Object.prototype.hasOwnProperty.call(req.body, 'harga_jual') ||
+      Object.prototype.hasOwnProperty.call(req.body, 'harga');
+    const resolvedHargaJual =
+      harga_jual !== undefined ? harga_jual : harga !== undefined ? harga : null;
+    const hasHargaBeli = Object.prototype.hasOwnProperty.call(req.body, 'harga_beli');
+    const cleanKode =
+      kode_barang !== undefined
+        ? String(kode_barang || '').trim() || null
+        : null;
 
     const query = `
       UPDATE items
       SET
-        nama_barang = COALESCE($1, nama_barang),
-        kategori = COALESCE($2, kategori),
-        satuan = COALESCE($3, satuan),
-        stok_awal = COALESCE($4, stok_awal),
-        stok_terkini = COALESCE($5, stok_terkini),
-        batas_minimum = COALESCE($6, batas_minimum),
-        penanda = COALESCE($7, penanda),
-        status_manual = COALESCE($8, status_manual),
+        kode_barang = COALESCE($1, kode_barang),
+        nama_barang = COALESCE($2, nama_barang),
+        kategori = COALESCE($3, kategori),
+        satuan = COALESCE($4, satuan),
+        stok_awal = COALESCE($5, stok_awal),
+        stok_terkini = COALESCE($6, stok_terkini),
+        batas_minimum = COALESCE($7, batas_minimum),
+        penanda = COALESCE($8, penanda),
+        status_manual = COALESCE($9, status_manual),
+        harga_jual = CASE WHEN $10::boolean THEN $11::numeric ELSE harga_jual END,
+        harga = CASE WHEN $10::boolean THEN $11::numeric ELSE harga END,
+        harga_beli = CASE WHEN $12::boolean THEN $13::numeric ELSE harga_beli END,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $9
-      RETURNING id, nama_barang, kategori, satuan, stok_awal, stok_terkini, batas_minimum, COALESCE(penanda, '') AS penanda, COALESCE(status_manual, 'Aman') AS status_manual, ${STATUS_SQL}, updated_at
+      WHERE id = $14
+      RETURNING ${SELECT_ITEM_COLUMNS}
     `;
 
     const result = await pool.query(query, [
+      cleanKode,
       nama_barang ?? null,
       kategori ?? null,
       satuan ?? null,
@@ -151,6 +297,10 @@ const updateStock = async (req, res) => {
       batas_minimum ?? null,
       penanda === undefined ? null : (penanda ?? ''),
       status_manual ?? null,
+      hasHargaJual,
+      hasHargaJual ? resolvedHargaJual : null,
+      hasHargaBeli,
+      hasHargaBeli ? (harga_beli ?? null) : null,
       id,
     ]);
 
@@ -171,7 +321,9 @@ const updateStock = async (req, res) => {
         prevStok: prevRow.stok_terkini,
         newStok: updated.stok_terkini,
         batasMinimum: updated.batas_minimum,
-      }).catch((err) => console.warn('[TelegramAlert] Gagal mengirim notifikasi update stok:', err.message));
+      }).catch((err) =>
+        console.warn('[TelegramAlert] Gagal mengirim notifikasi update stok:', err.message)
+      );
     }
 
     return res.status(200).json({
@@ -194,7 +346,7 @@ const deleteStock = async (req, res) => {
 
   try {
     const result = await pool.query(
-      'DELETE FROM items WHERE id = $1 RETURNING id, nama_barang',
+      'DELETE FROM items WHERE id = $1 RETURNING id, kode_barang, nama_barang',
       [id]
     );
 

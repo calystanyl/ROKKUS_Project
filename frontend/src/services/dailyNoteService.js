@@ -30,9 +30,19 @@ export const dailyNoteService = {
   async createDailyNote(payload) {
     if (USE_MOCK) return mockStore.saveDailyNote(payload);
 
+    const body = {
+      ...payload,
+      ...(payload.rotiTerjual !== undefined && payload.rotiTerjual !== null
+        ? {
+            rotiTerjual: Number(payload.rotiTerjual),
+            roti_terjual: Number(payload.rotiTerjual),
+          }
+        : {}),
+    };
+
     const res = await apiRequest('/daily-notes', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
     return res?.data || res;
   },
@@ -40,9 +50,19 @@ export const dailyNoteService = {
   async updateDailyNote(date, payload) {
     if (USE_MOCK) return mockStore.saveDailyNote({ ...payload, date });
 
+    const body = {
+      ...payload,
+      ...(payload.rotiTerjual !== undefined && payload.rotiTerjual !== null
+        ? {
+            rotiTerjual: Number(payload.rotiTerjual),
+            roti_terjual: Number(payload.rotiTerjual),
+          }
+        : {}),
+    };
+
     const res = await apiRequest(`/daily-notes/${encodeURIComponent(date)}`, {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
     return res?.data || res;
   },

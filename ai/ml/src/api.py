@@ -24,11 +24,13 @@ CATATAN INTEGRASI:
 
 from __future__ import annotations
 
+import hmac
 import logging
+import os
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -248,8 +250,44 @@ async def health_check() -> HealthResponse:
     )
 
 
+def _is_production() -> bool:
+    """Mengembalikan True jika ENVIRONMENT diset ke production."""
+    return os.getenv("ENVIRONMENT", "development").strip().lower() == "production"
+
+
+async def verify_ml_internal_api_key(
+    x_internal_api_key: str | None = Header(default=None, alias="X-Internal-API-Key"),
+) -> None:
+    """Memvalidasi header X-Internal-API-Key menggunakan perbandingan constant-time."""
+    configured_key = os.getenv("INTERNAL_API_KEY", "").strip()
+    if _is_production():
+        if not configured_key:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Internal API authentication is not configured",
+            )
+        if not x_internal_api_key or not hmac.compare_digest(
+            x_internal_api_key.strip(), configured_key
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing internal API key",
+            )
+        return
+
+    if configured_key:
+        if not x_internal_api_key or not hmac.compare_digest(
+            x_internal_api_key.strip(), configured_key
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing internal API key",
+            )
+
+
 @router.post(
     "/predict-status",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=PredictResponse,
     summary="Prediksi Status Stok",
     description=(
@@ -329,6 +367,7 @@ async def predict_status_endpoint(request: PredictRequest) -> PredictResponse:
 
 @router.post(
     "/status",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=StockStatusResponse,
     summary="Klasifikasi Status Stok Aktual (Rule-Based)",
     description=(
@@ -395,6 +434,7 @@ async def stock_status_endpoint(request: StockStatusRequest) -> StockStatusRespo
 
 @router.post(
     "/forecast-stock",
+    dependencies=[Depends(verify_ml_internal_api_key)],
     response_model=ForecastResponse,
     summary="Forecast Stock Levels",
     description=(
@@ -489,6 +529,8 @@ async def forecast_stock_endpoint(request: ForecastRequest) -> ForecastResponse:
 # Standalone app (jalankan langsung: uvicorn src.api:app)
 # ---------------------------------------------------------------------------
 
+_prod = _is_production()
+
 app = FastAPI(
     title       = "ROKKUS ML – Stock Status Predictor",
     description = (
@@ -496,8 +538,9 @@ app = FastAPI(
         "Capstone Asah 2026 | Tim A26-CS159"
     ),
     version     = "1.0.0",
-    docs_url    = "/ml/docs",
-    redoc_url   = "/ml/redoc",
+    docs_url    = None if _prod else "/ml/docs",
+    redoc_url   = None if _prod else "/ml/redoc",
+    openapi_url = None if _prod else "/openapi.json",
 )
 
 app.include_router(router)
@@ -522,4 +565,5 @@ async def validation_exception_handler(request: Request, exc) -> JSONResponse:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("api:app", host="0.0.0.0", port=8001, reload=True, app_dir=str(Path(__file__).parent))
+    port = int(os.getenv("PORT", "8001"))
+    uvicorn.run("api:app", host="0.0.0.0", port=port, reload=not _prod, app_dir=str(Path(__file__).parent))

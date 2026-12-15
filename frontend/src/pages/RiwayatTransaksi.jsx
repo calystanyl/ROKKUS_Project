@@ -116,7 +116,9 @@ export default function RiwayatTransaksi() {
       (p) =>
         p.toppingName?.toLowerCase().includes(q) ||
         p.recordedBy?.toLowerCase().includes(q) ||
-        p.unit?.toLowerCase().includes(q)
+        p.unit?.toLowerCase().includes(q) ||
+        p.kodeTransaksi?.toLowerCase().includes(q) ||
+        p.kodeBarang?.toLowerCase().includes(q)
     );
   }, [toppingPurchases, toppingSearch]);
 
@@ -385,8 +387,8 @@ export default function RiwayatTransaksi() {
                             }
                           >
                             {trx.type === 'masuk'
-                              ? `+${trx.displayQty ?? trx.totalQty}`
-                              : `-${trx.displayQty ?? trx.totalQty}`}{' '}
+                              ? `+${Number(trx.displayQty ?? trx.totalQty ?? 0)}`
+                              : `-${Number(trx.displayQty ?? trx.totalQty ?? 0)}`}{' '}
                             <span className="text-xs font-normal text-slate-500">
                               {trx.displayUnit || trx.unit || 'pcs'}
                             </span>
@@ -532,7 +534,7 @@ export default function RiwayatTransaksi() {
                           {purchase.toppingName}
                         </td>
                         <td className="py-3.5 px-4 text-right font-black text-slate-900 tabular-nums">
-                          {purchase.qty}
+                          {Number(purchase.qty ?? 0)}
                         </td>
                         <td className="py-3.5 px-4 text-slate-600">
                           <span className="inline-block px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">

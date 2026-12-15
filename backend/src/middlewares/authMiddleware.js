@@ -23,8 +23,16 @@ const authenticateToken = (req, res, next) => {
   }
 };
 
+const normalizeRole = (role) => {
+  const r = String(role || '').trim().toLowerCase();
+  if (r === 'pengelola_stok') return 'pemilik';
+  return r;
+};
+
 const authorizeRoles = (...allowedRoles) => (req, res, next) => {
-  if (!req.user || !allowedRoles.includes(req.user.role)) {
+  const normalizedAllowed = allowedRoles.map(normalizeRole);
+  const userRole = normalizeRole(req.user?.role);
+  if (!req.user || !normalizedAllowed.includes(userRole)) {
     return res.status(403).json({
       status: 'fail',
       message: 'Anda tidak memiliki hak akses untuk melakukan tindakan ini.',
