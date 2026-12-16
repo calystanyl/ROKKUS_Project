@@ -25,10 +25,17 @@ _INJECTION_PATTERNS = [
 ]
 
 _INVENTORY_KEYWORDS = (
-    "stok", "barang", "bahan", "roti", "selai", "keju", "coklat", "tepung",
+    "stok", "stock", "barang", "bahan", "roti", "selai", "keju", "coklat", "tepung",
     "kemasan", "bungkus", "habis", "menipis", "aman", "kritis", "restock",
-    "inventaris", "gudang", "ringkasan", "rekomendasi", "daftar", "berapa", "apa saja",
+    "belanja bahan", "beli bahan", "inventaris", "gudang", "ringkasan", "rekomendasi belanja",
+    "rekomendasi restock", "daftar",
 )
+
+_QUERY_STOPWORDS = {
+    "berapa", "stok", "stock", "sisa", "saat", "ini", "hari", "yang", "apa",
+    "ada", "di", "toko", "sekarang", "jumlah", "cek", "info", "daftar",
+    "bagaimana", "kondisi", "status", "barang", "bahan", "ya", "kak", "dong",
+}
 
 
 class AssistantService:
@@ -179,14 +186,17 @@ class AssistantService:
                 actions.append("Pertahankan pemantauan stok harian.")
             return reply, actions
 
-        if "menipis" in q or "kritis" in q or "tambah" in q or "restock" in q:
+        if "menipis" in q or "kritis" in q or "tambah" in q or "restock" in q or "belanja" in q or "beli" in q:
             need_attention = empty_items + low_items
             if need_attention:
-                names = ", ".join(f"{i.name} ({i.current_stock:g} {i.unit})" for i in need_attention[:5])
+                names = ", ".join(
+                    f"{i.name} ({i.current_stock:g} {i.unit}, min {i.minimum_stock:g} {i.unit})"
+                    for i in need_attention[:5]
+                )
                 extra = f", dan {len(need_attention) - 5} barang lainnya" if len(need_attention) > 5 else ""
                 reply = (
-                    f"Terdapat {len(low_items)} barang menipis dan {len(empty_items)} barang habis "
-                    f"yang perlu perhatian: {names}{extra}."
+                    f"Rekomendasi belanja/restock ({len(low_items)} menipis, {len(empty_items)} habis): "
+                    f"{names}{extra}."
                 )
                 actions.append("Prioritaskan restock pada barang habis dan menipis.")
             else:
@@ -194,8 +204,19 @@ class AssistantService:
                 actions.append("Pertahankan rotasi FIFO.")
             return reply, actions
 
-        # Cek pertanyaan spesifik nama barang
-        matched = [i for i in items if i.name.lower() in q]
+        # Normalisasi "stock" -> "stok" dan cek pertanyaan spesifik nama barang
+        q_norm = re.sub(r"\bstock\b", "stok", q)
+        matched = [i for i in items if i.name.lower() in q_norm]
+        if not matched:
+            q_tokens = [
+                t for t in re.findall(r"[a-z0-9]+", q_norm)
+                if len(t) >= 3 and t not in _QUERY_STOPWORDS
+            ]
+            if q_tokens:
+                matched = [
+                    i for i in items
+                    if any(tok in i.name.lower() for tok in q_tokens)
+                ]
         if matched:
             details = "; ".join(
                 f"{i.name}: {i.current_stock:g} {i.unit} (batas minimum {i.minimum_stock:g} {i.unit}, status {i.status.value})"
@@ -203,6 +224,13 @@ class AssistantService:
             )
             return f"Informasi stok saat ini: {details}.", ["Pantau pergerakan stok secara berkala."]
 
+        if any(w in q_norm for w in ("stok", "sisa", "cek")) and not any(
+            w in q_norm for w in ("ringkasan", "semua", "seluruh", "inventaris", "daftar")
+        ):
+            return (
+                "Barang yang Anda tanyakan tidak ditemukan dalam data inventaris saat ini.",
+                ["Periksa kembali nama barang pada daftar stok."],
+            )
         # Default: ringkasan inventaris
         reply = (
             f"Ringkasan inventaris {store_name}: total {counts.total_items} barang "

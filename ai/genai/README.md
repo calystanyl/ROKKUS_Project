@@ -293,7 +293,8 @@ Pengujian otomatis dijalankan secara berkala menggunakan pytest:
 pytest ai/genai/tests/ -v
 ```
 **Status Pengujian Terkini**:
-- **Total Tests**: **163 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking; ML: **102 passed**; Total AI: **265 passed**). Integrasi GenAI → ML terverifikasi pada environment production lokal terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`, `ml_predictions=1`, `ml_forecasts=1`).
+- **Total Tests**: **187 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking; ML: **102 passed**; Total AI: **289 passed**). Integrasi GenAI → ML terverifikasi pada environment production lokal terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`, `ml_predictions=1`, `ml_forecasts=1`).
+- **Deployment Online (Railway, 16 Des 2026):** GenAI aktif di `https://rokkusproject-production.up.railway.app` (Deployment `a67d8b81`, `gemini-3.5-flash-lite`); smoke test 8/8 skenario **PASS** ([production_smoke_test.md](reports/production_smoke_test.md)). `ML_API_URL` belum dikonfigurasi di Railway.
 - **Cakupan Pengujian**:
   - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE.
   - `test_ds_adapter.py` & `test_actual_analysis.py`: Validasi adapter dataset DS & analisis snapshot aktual.
@@ -385,6 +386,7 @@ Chatbot WhatsApp (`WhatsAppAssistantService`) diuji menggunakan 10 pertanyaan di
 - **Perbedaan dengan `/api/v1/summary/daily`:**
   - `/api/v1/summary/daily` menerima payload stok harian (sintetis/operasional lengkap) dan menjalankan klasifikasi `EMPTY`/`LOW`/`SAFE` + integrasi ML (`ml_predictions` & `ml_forecasts`).
   - `/api/v1/summary/actual` khusus untuk snapshot data aktual bahan baku (`basis_data: "aktual"`, `is_synthetic: false`, `source: "ds_final_actual_dec2026"`), mempertahankan nilai `null` tanpa mengubahnya menjadi `0`, dan melewati prediksi ML ketika `status_prediksi == "TIDAK_DILAKUKAN_DATA_HISTORIS_TIDAK_CUKUP"`.
+
 
 ## Pembaruan Inventory Assistant Chatbot & Pengujian Terbaru
 - **Endpoint Chatbot:** `POST /api/v1/assistant/chat` (terintegrasi Gemini `gemini-3.8-flash`, guardrails anti-halusinasi angka/entitas/prompt-injection, dan deterministic fallback).
