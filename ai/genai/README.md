@@ -294,6 +294,7 @@ pytest ai/genai/tests/ -v
 ```
 **Status Pengujian Terkini**:
 - **Total Tests**: **187 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking; ML: **102 passed**; Total AI: **289 passed**). Integrasi GenAI → ML terverifikasi pada environment production lokal terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`, `ml_predictions=1`, `ml_forecasts=1`).
+- **Deployment Online (Railway, 16 Des 2026):** GenAI aktif di `https://rokkusproject-production.up.railway.app` (Deployment `a67d8b81`, `gemini-3.5-flash-lite`); smoke test 8/8 skenario **PASS** ([production_smoke_test.md](reports/production_smoke_test.md)). `ML_API_URL` belum dikonfigurasi di Railway.
 - **Cakupan Pengujian**:
   - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE.
   - `test_ds_adapter.py` & `test_actual_analysis.py`: Validasi adapter dataset DS & analisis snapshot aktual.
