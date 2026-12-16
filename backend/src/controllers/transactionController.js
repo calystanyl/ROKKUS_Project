@@ -1,6 +1,11 @@
 const pool = require('../config/db');
 const { invalidateAiCache } = require('./dashboardController');
-const { notifyStockTransition } = require('../services/telegramAlertService');
+const {
+  isAlertableCategory,
+  evaluateEffectiveStatus,
+  shouldNotifyTransition,
+  sendCriticalStockSummary,
+} = require('../services/telegramAlertService');
 
 const normalizeUnit = (unit) => {
   const u = String(unit || '').trim().toLowerCase();
@@ -110,7 +115,7 @@ const createTransaction = async (req, res) => {
     await client.query('BEGIN');
 
     const itemResult = await client.query(
-      'SELECT id, kode_barang, nama_barang, kategori, satuan, stok_terkini, batas_minimum, COALESCE(harga_jual, harga) AS harga_jual FROM items WHERE id = $1 FOR UPDATE',
+      "SELECT id, kode_barang, nama_barang, kategori, satuan, stok_terkini, batas_minimum, COALESCE(status_manual, 'Aman') AS status_manual, COALESCE(harga_jual, harga) AS harga_jual FROM items WHERE id = $1 FOR UPDATE",
       [item_id]
     );
 
@@ -232,16 +237,23 @@ const createTransaction = async (req, res) => {
     await client.query('COMMIT');
     invalidateAiCache();
 
-    notifyStockTransition({
-      itemId: item.id,
-      namaBarang: item.nama_barang,
-      satuan: item.satuan,
-      prevStok: stokSebelum,
-      newStok: stokSesudah,
-      batasMinimum: item.batas_minimum,
-    }).catch((err) =>
-      console.warn('[TelegramAlert] Gagal mengirim notifikasi transaksi:', err.message)
-    );
+    if (tipe_transaksi === 'keluar' && isAlertableCategory(item.kategori)) {
+      const prevEff = evaluateEffectiveStatus(
+        stokSebelum,
+        item.batas_minimum,
+        item.status_manual
+      );
+      const nextEff = evaluateEffectiveStatus(
+        stokSesudah,
+        item.batas_minimum,
+        item.status_manual
+      );
+      if (shouldNotifyTransition(prevEff, nextEff)) {
+        sendCriticalStockSummary(pool, { onlyIfCritical: true }).catch((err) =>
+          console.warn('[TelegramAlert] Gagal mengirim rekap stok transaksi:', err.message)
+        );
+      }
+    }
 
     return res.status(201).json({
       status: 'success',
