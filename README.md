@@ -92,8 +92,8 @@ flowchart LR
 ---
 
 ## J. Testing and Evaluation
-- **GenAI (`ai/genai/`):** `pytest tests/ -q` → **172 passed, 0 failed, 0 skipped**.
-- **Machine Learning (`ai/ml/`):** `pytest -q` → **102 passed, 0 failed** (Total AI: **274 passed**).
+- **GenAI (`ai/genai/`):** `pytest tests/ -q` → **187 passed, 0 failed, 0 skipped**.
+- **Machine Learning (`ai/ml/`):** `pytest -q` → **102 passed, 0 failed** (Total AI: **289 passed**).
 - **Verifikasi Integrasi Production Lokal (GenAI → ML):** Terverifikasi pada environment production terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`): token ML valid menghasilkan `POST /ml/predict-status` `200 OK` & `POST /ml/forecast-stock` `200 OK` (`ml_predictions=1`, `ml_forecasts=1`); token ML salah menghasilkan `401` di ML dan `200` fallback di GenAI. Cloud deployment, integrasi Backend Express, dan widget Frontend masih menjadi *outstanding tasks*.
 - **Evaluasi Empiris LLM (`ai/genai/reports/model_comparison.md`):** Perbandingan live 12 skenario antara `gemini-3.8-flash` (API success 7/10, tanpa fallback 5/10, akurasi LLM 3/5 = 60%, latensi rata-rata 18.80 dtk) dan `gemini-3.5-flash-lite` (API success 10/10, tanpa fallback 10/10, akurasi LLM 9/10 = 90%, latensi rata-rata 0.55 dtk); `gemini-2.5-flash` dicatat sebagai riwayat eksperimen gagal (`404 NOT_FOUND`).
 - **Intent Classification & RAG (Artefak Modul Non-Aktif di Aplikasi Akhir):** Model Intent Classification (`TF-IDF + MultinomialNB`, 5 kelas: `product_info`, `order_request`, `complaint`, `stock_summary`, `out_of_context`; 54 sampel; split 75/25 menghasilkan akurasi uji **50%** karena keterbatasan ukuran dataset) dan RAG (`TfidfVectorizer` + `ChromaDB` `hnsw:space="cosine"` dengan fallback `InMemoryVectorStore` + Gemini) dikembangkan dalam Main Quest/modul GenAI, namun **tidak digunakan** dalam aplikasi akhir (WhatsApp Chatbot tidak diaktifkan karena kendala administrasi Meta). Solusi akhir tetap menggunakan **Inventory Assistant Chatbot** dan **Notifikasi Telegram**.
