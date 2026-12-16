@@ -17,6 +17,7 @@ import {
   User,
   BookOpenCheck,
   CalendarRange,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -85,6 +86,11 @@ export default function DashboardLayout() {
             ]
           : []),
         {
+          name: 'Dashboard Analitik',
+          to: '/dashboard-analitik',
+          icon: ChartNoAxesCombined,
+        },
+        {
           name: 'Riwayat Transaksi',
           to: '/riwayat',
           icon: History,
@@ -121,6 +127,11 @@ export default function DashboardLayout() {
               },
             ]
           : []),
+        {
+          name: 'Dashboard Analitik',
+          to: '/dashboard-analitik',
+          icon: ChartNoAxesCombined,
+        },
         {
           name: 'Riwayat Transaksi',
           to: '/riwayat',

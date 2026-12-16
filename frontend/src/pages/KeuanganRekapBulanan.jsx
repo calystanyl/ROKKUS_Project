@@ -290,14 +290,18 @@ export default function KeuanganRekapBulanan() {
                       return (
                         <tr key={row.date} className="bg-amber-50/50 text-amber-900">
                           <td className="py-2.5 px-4 font-semibold whitespace-nowrap">
-                            {formatDateIndo(row.date)}
-                          </td>
-                          <td colSpan={4} className="py-2.5 px-4 text-xs italic">
-                            <span className="inline-flex items-center gap-1.5 font-semibold">
-                              <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                              Belum ada catatan (dikecualikan dari rata-rata)
-                            </span>
-                          </td>
+  <div>{formatDateIndo(row.date)}</div>
+  <span className="inline-flex items-center gap-1.5 text-xs italic font-semibold">
+    <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+    Belum ada catatan
+  </span>
+</td>
+<td className="py-2.5 px-4 text-right text-slate-400">—</td>
+<td className="py-2.5 px-4 text-right text-slate-400">—</td>
+<td className="py-2.5 px-4 text-right font-semibold text-red-700 tabular-nums">
+  {row.belanjaTopping > 0 ? formatRupiah(row.belanjaTopping) : '—'}
+</td>
+<td className="py-2.5 px-4 text-right text-slate-400">—</td>
                         </tr>
                       );
                     }

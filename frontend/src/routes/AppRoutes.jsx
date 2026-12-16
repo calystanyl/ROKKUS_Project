@@ -15,6 +15,7 @@ import StokTopping from '../pages/StokTopping';
 import Dashboard from '../pages/Dashboard';
 import CatatanHarian from '../pages/CatatanHarian';
 import KeuanganRekapBulanan from '../pages/KeuanganRekapBulanan';
+import DashboardAnalitik from '../pages/DashboardAnalitik';
 
 // Index redirect based on logged in role
 function RootRedirect() {
@@ -64,6 +65,14 @@ export default function AppRoutes() {
           }
         />
 
+        <Route
+          path="/dashboard-analitik"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PEMILIK, ROLES.MANAJER]}>
+              <DashboardAnalitik />
+            </ProtectedRoute>
+          }
+        />
         {/* Shared routes (Pemilik & Manajer) */}
         <Route
           path="/riwayat"
