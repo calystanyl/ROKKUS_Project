@@ -288,4 +288,36 @@ export const toppingService = {
         };
       });
   },
+
+  async sendTelegramStockAlert() {
+    if (USE_MOCK) {
+      const mockToppings = await mockStore.getToppings();
+      const habisCount = mockToppings.filter(
+        (t) => String(t.status || '').toLowerCase() === 'habis'
+      ).length;
+      const menipisCount = mockToppings.filter(
+        (t) => String(t.status || '').toLowerCase() === 'hampir habis'
+      ).length;
+      return {
+        sent: true,
+        dryRun: true,
+        habisCount,
+        menipisCount,
+        message: `Simulasi rekap stok Telegram berhasil (${habisCount} habis, ${menipisCount} menipis).`,
+      };
+    }
+
+    const res = await apiRequest('/stocks/notify-telegram', {
+      method: 'POST',
+    });
+    const data = res?.data || {};
+    return {
+      sent: Boolean(data.sent ?? true),
+      dryRun: Boolean(data.dryRun),
+      habisCount: Number(data.habis_count ?? 0),
+      menipisCount: Number(data.menipis_count ?? 0),
+      totalPhysical: Number(data.total_physical ?? 0),
+      message: res?.message || 'Rekap stok kritis berhasil dikirim ke Telegram.',
+    };
+  },
 };

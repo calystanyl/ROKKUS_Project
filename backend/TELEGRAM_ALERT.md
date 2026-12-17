@@ -20,6 +20,7 @@
 - Unit test: `node --test backend/tests/telegramAlertService.test.js`
 - Uji integrasi langsung: set `TELEGRAM_ENABLED=true`, `TELEGRAM_DRY_RUN=false`, isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` di `backend/.env`, lalu lakukan transaksi keluar hingga stok menyentuh batas minimum atau 0.
 
+
 ## Hasil Pengujian Aktual
 - **Automated Testing (`node --test backend/tests/telegramAlertService.test.js backend/tests/whatsappAlertService.test.js`):** **11 passed, 0 failed, 0 skipped**.
 - **Manual Telegram API Testing:** **6/6 berhasil** (`HTTP 200`, timeout `15000 ms`).

@@ -135,8 +135,8 @@ class TestDailySummaryServiceUnit(unittest.TestCase):
             items=[
                 DailyStockItemInput(
                     name="Bahan Percobaan",
-                    current_stock=5.0,  # 1–5 → LOW
-                    minimum_stock=0.0,
+                    current_stock=5.0,  # <= minimum_stock → LOW
+                    minimum_stock=5.0,
                     unit="kg",
                 ),
                 DailyStockItemInput(

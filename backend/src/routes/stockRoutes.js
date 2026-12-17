@@ -6,12 +6,19 @@ const {
   createStock,
   updateStock,
   deleteStock,
+  notifyTelegramStockSummary,
 } = require('../controllers/stockController');
 const { authenticateToken, authorizeRoles } = require('../middlewares/authMiddleware');
 const validate = require('../middlewares/validateMiddleware');
 const { createStockSchema, updateStockSchema } = require('../validations/schemas');
 
 router.get('/', authenticateToken, authorizeRoles('pemilik', 'manajer'), getAllStocks);
+router.post(
+  '/notify-telegram',
+  authenticateToken,
+  authorizeRoles('pemilik', 'manajer'),
+  notifyTelegramStockSummary
+);
 router.get('/:id', authenticateToken, authorizeRoles('pemilik', 'manajer'), getStockById);
 
 router.post(

@@ -31,6 +31,8 @@ import {
   AlertCircle,
   ShoppingBag,
   Layers,
+  Send,
+  Loader2,
 } from 'lucide-react';
 
 // Menyamakan format penulisan label status manual tanpa menghitung stok otomatis
@@ -91,6 +93,9 @@ export default function StokTopping() {
 
   // Status Change State (Pemilik Only)
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
+
+  // Kirim Rekap Telegram State (Pemilik & Manajer)
+  const [isSendingTelegram, setIsSendingTelegram] = useState(false);
 
   const { isPemilik, user } = useAuth();
   const { addToast } = useToast();
@@ -308,6 +313,25 @@ export default function StokTopping() {
     }
   };
 
+  const handleSendTelegramSummary = async () => {
+    if (isSendingTelegram) return;
+    try {
+      setIsSendingTelegram(true);
+      const res = await toppingService.sendTelegramStockAlert();
+      addToast(
+        res?.message || 'Rekap stok kritis berhasil dikirim ke Telegram!',
+        'success'
+      );
+    } catch (err) {
+      addToast(
+        err?.message || 'Gagal mengirim rekap stok ke Telegram. Periksa konfigurasi bot.',
+        'error'
+      );
+    } finally {
+      setIsSendingTelegram(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -342,27 +366,42 @@ export default function StokTopping() {
           </p>
         </div>
 
-        {/* Pemilik CTA */}
-        {isPemilik && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={openAddToppingModal}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-brand-cream text-brand-dark border border-slate-200 rounded-xl text-sm font-bold shadow-2xs transition-all active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Topping</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openPurchaseModal()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-brand-light hover:bg-brand-lightHover text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Catat Pembelian</span>
-            </button>
-          </div>
-        )}
+        {/* Header CTA: Pemilik (Tambah, Pembelian) + Pemilik & Manajer (Rekap Telegram) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isPemilik && (
+            <>
+              <button
+                type="button"
+                onClick={openAddToppingModal}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-brand-cream text-brand-dark border border-slate-200 rounded-xl text-sm font-bold shadow-2xs transition-all active:scale-95"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Topping</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openPurchaseModal()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-brand-light hover:bg-brand-lightHover text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span>Catat Pembelian</span>
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            disabled={isSendingTelegram}
+            onClick={handleSendTelegramSummary}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
+          >
+            {isSendingTelegram ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Send className="w-4 h-4" />
+            )}
+            <span>{isSendingTelegram ? 'Mengirim...' : 'Kirim Rekap Telegram'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Crucial Business Rule Notice Banner */}

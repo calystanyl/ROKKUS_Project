@@ -1,4 +1,11 @@
 const pool = require('../config/db');
+const { invalidateAiCache } = require('./dashboardController');
+const {
+  isAlertableCategory,
+  evaluateEffectiveStatus,
+  shouldNotifyTransition,
+  sendCriticalStockSummary,
+} = require('../services/telegramAlertService');
 
 const EXPENSE_CATEGORIES = ['Kemasan', 'Operasional', 'Lainnya'];
 const COUNTABLE_INGREDIENT_PRESETS = [
@@ -8,6 +15,16 @@ const COUNTABLE_INGREDIENT_PRESETS = [
   'Silverqueen',
   'Keju Slice',
 ];
+
+const COUNTABLE_ITEM_ALIASES = {
+  beef: ['smoked beef / daging sapi', 'smoked beef', 'beef'],
+  'smoked beef': ['smoked beef / daging sapi', 'smoked beef', 'beef'],
+  sosis: ['sosis'],
+  'telur ayam': ['telur ayam', 'telur'],
+  telur: ['telur ayam', 'telur'],
+  silverqueen: ['coklat silverqueen', 'silverqueen'],
+  'keju slice': ['keju slice'],
+};
 
 const getTodayDateWIB = () => {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -207,6 +224,94 @@ const syncDailyFinancialSummary = async (enrichedNote) => {
       enrichedNote.dbId || null,
     ]
   );
+};
+
+const syncCountableIngredientsAndNotify = async (stokBahanTerhitung, noteDate) => {
+  if (!Array.isArray(stokBahanTerhitung) || stokBahanTerhitung.length === 0) return;
+
+  try {
+    const latestRes = await pool.query(
+      "SELECT TO_CHAR(MAX(note_date), 'YYYY-MM-DD') AS max_date FROM daily_notes"
+    );
+    const maxDate = latestRes.rows[0]?.max_date || null;
+    if (maxDate && noteDate < maxDate) {
+      return;
+    }
+
+    const itemsRes = await pool.query(
+      `SELECT id, nama_barang, kategori, satuan, stok_terkini, batas_minimum,
+              COALESCE(status_manual, 'Aman') AS status_manual
+       FROM items
+       WHERE LOWER(kategori) IN ('bahan_utama', 'topping')`
+    );
+
+    const itemByLowerName = new Map(
+      itemsRes.rows.map((row) => [String(row.nama_barang || '').trim().toLowerCase(), row])
+    );
+
+    let anyUpdated = false;
+    let hasCriticalTransition = false;
+
+    for (const entry of stokBahanTerhitung) {
+      const entryKey = String(entry?.nama || '').trim().toLowerCase();
+      if (!entryKey) continue;
+
+      const candidateNames = [entryKey, ...(COUNTABLE_ITEM_ALIASES[entryKey] || [])];
+      let matched = null;
+      for (const name of candidateNames) {
+        if (itemByLowerName.has(name)) {
+          matched = itemByLowerName.get(name);
+          break;
+        }
+      }
+      if (!matched) continue;
+
+      const prevStok = Number(matched.stok_terkini ?? 0);
+      const prevStatusManual = matched.status_manual || 'Aman';
+      const batasMin = Number(matched.batas_minimum ?? 0);
+      const newStok = Math.max(0, Math.round((Number(entry.sisa) || 0) * 100) / 100);
+      const dari = Math.max(0, Number(entry.dari) || 0);
+
+      let newStatusManual = 'Aman';
+      if (newStok <= 0) {
+        newStatusManual = 'Habis';
+      } else if (newStok <= batasMin || (dari > 0 && newStok / dari <= 0.25)) {
+        newStatusManual = 'Hampir Habis';
+      }
+
+      if (newStok !== prevStok || newStatusManual !== prevStatusManual) {
+        await pool.query(
+          `UPDATE items
+           SET stok_terkini = $1, status_manual = $2, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3`,
+          [newStok, newStatusManual, matched.id]
+        );
+        matched.stok_terkini = newStok;
+        matched.status_manual = newStatusManual;
+        anyUpdated = true;
+
+        if (isAlertableCategory(matched.kategori)) {
+          const prevEff = evaluateEffectiveStatus(prevStok, batasMin, prevStatusManual);
+          const nextEff = evaluateEffectiveStatus(newStok, batasMin, newStatusManual);
+          if (shouldNotifyTransition(prevEff, nextEff)) {
+            hasCriticalTransition = true;
+          }
+        }
+      }
+    }
+
+    if (anyUpdated) {
+      invalidateAiCache();
+    }
+
+    if (hasCriticalTransition) {
+      sendCriticalStockSummary(pool, { onlyIfCritical: true }).catch((err) =>
+        console.warn('[TelegramAlert] Gagal mengirim rekap stok catatan harian:', err.message)
+      );
+    }
+  } catch (err) {
+    console.warn('[DailyNote] Gagal sinkronisasi stok bahan terhitung:', err.message);
+  }
 };
 
 // GET /api/v1/daily-notes
@@ -418,6 +523,7 @@ const createDailyNote = async (req, res) => {
     const flowMap = await getBreadFlowsByDate(input.date, input.date);
     const enriched = mapRowToNote(result.rows[0], flowMap);
     await syncDailyFinancialSummary(enriched);
+    await syncCountableIngredientsAndNotify(input.stokBahanTerhitung, input.date);
 
     return res.status(201).json({
       status: 'success',
@@ -492,6 +598,7 @@ const updateDailyNote = async (req, res) => {
     const flowMap = await getBreadFlowsByDate(date, date);
     const enriched = mapRowToNote(result.rows[0], flowMap);
     await syncDailyFinancialSummary(enriched);
+    await syncCountableIngredientsAndNotify(input.stokBahanTerhitung, date);
 
     return res.status(200).json({
       status: 'success',
