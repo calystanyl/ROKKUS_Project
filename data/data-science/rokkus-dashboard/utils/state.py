@@ -7,7 +7,7 @@ import streamlit as st
 from utils import data as D
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def _load_original(key: str):
     return D.prepare(key, D.read_original(key))
 

@@ -7,6 +7,8 @@ Komponen Arsitektur:
 """
 
 from typing import List, Optional
+import json
+from pathlib import Path
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
@@ -285,11 +287,65 @@ OFFICIAL_ROKKUS_KNOWLEDGE_BASE: List[RAGDocument] = [
 ]
 
 
+def load_public_material_reference_documents() -> List[RAGDocument]:
+    """Memuat kandidat referensi bahan baku publik; bukan stok atau SKU terkonfirmasi."""
+    data_path = Path(__file__).resolve().parents[2] / "data" / "referensi_produk_bahan_baku_publik_346.json"
+    if not data_path.exists():
+        return []
+
+    try:
+        records = json.loads(data_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+
+    documents: List[RAGDocument] = []
+    for row in records:
+        material_id = str(row.get("material_id") or "").strip()
+        product_name = str(row.get("public_product_name") or "").strip()
+        if not material_id or not product_name:
+            continue
+
+        material_name = str(row.get("material_name") or "").strip()
+        brand = str(row.get("brand") or "").strip()
+        barcode = str(row.get("barcode") or "").strip()
+        source = str(row.get("source_dataset") or "").strip()
+        status = str(row.get("decision_status") or "").strip()
+        url = str(row.get("product_url") or "").strip()
+        usage_status = str(row.get("rokkus_usage_status") or "Belum dikonfirmasi oleh UMKM")
+        content = (
+            f"ID bahan baku ROKKUS: {material_id}. Nama bahan: {material_name}. "
+            f"Kandidat produk publik: {product_name}. Merek yang tercantum pada sumber: {brand or 'tidak tersedia'}. "
+            f"Barcode: {barcode or 'tidak tersedia'}. Sumber: {source}. "
+            f"Status validasi kandidat: {status}. Status penggunaan oleh ROKKUS: {usage_status}. "
+            f"URL sumber produk: {url or 'tidak tersedia'}. "
+            "Informasi ini adalah kandidat referensi publik, bukan bukti bahwa produk atau merek ini digunakan oleh UMKM ROKKUS."
+        )
+        documents.append(RAGDocument(
+            doc_id=f"PUBREF-{material_id}-{row.get('reference_no')}",
+            title=f"{material_name} — {product_name}",
+            category="Referensi Bahan Baku Publik",
+            content=content,
+            metadata={
+                "material_id": material_id,
+                "brand": brand,
+                "barcode": barcode,
+                "source_dataset": source,
+                "decision_status": status,
+                "rokkus_usage_status": usage_status,
+                "product_url": url,
+                "is_public_reference_candidate": True,
+            },
+        ))
+    return documents
+
+
+
+
 class LocalRAGService:
     """Service RAG dengan Vector Database ChromaDB untuk semantic search."""
 
     def __init__(self, documents: Optional[List[RAGDocument]] = None):
-        self.documents: List[RAGDocument] = documents or OFFICIAL_ROKKUS_KNOWLEDGE_BASE
+        self.documents: List[RAGDocument] = documents if documents is not None else (OFFICIAL_ROKKUS_KNOWLEDGE_BASE + load_public_material_reference_documents())
         self.vectorizer: Optional[TfidfVectorizer] = None
         self.chroma_client = None
         self.chroma_collection = None
