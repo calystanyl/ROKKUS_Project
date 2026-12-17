@@ -1,4 +1,4 @@
-
+﻿
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  TrendingUp,
   X,
   User,
   BookOpenCheck,
@@ -143,11 +142,7 @@ export default function DashboardLayout() {
           to: '/dashboard-analitik',
           icon: ChartNoAxesCombined,
         },
-        {
-          name: 'Dashboard Analitik',
-          to: '/analitik',
-          icon: TrendingUp,
-        },
+
         {
           name: 'Riwayat Transaksi',
           to: '/riwayat',
