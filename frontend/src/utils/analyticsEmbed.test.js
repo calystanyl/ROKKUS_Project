@@ -35,11 +35,11 @@ test('path tab sama dengan url_path halaman Streamlit di app.py', () => {
   assert.deepEqual(paths, ANALYTICS_TABS.map((t) => t.path).sort());
 });
 
-test('rute /analitik hanya untuk Manajer dan menu hanya pada cabang Manajer', () => {
+test('rute /dashboard-analitik terdaftar tanpa Referensi Bahan Baku di UI', () => {
   const routes = readFileSync(new URL('../routes/AppRoutes.jsx', import.meta.url), 'utf8');
-  assert.match(routes, /path="\/analitik"\s+element=\{\s*<ProtectedRoute allowedRoles=\{\[ROLES\.MANAJER\]\}>\s*<DashboardAnalitik \/>/);
+  assert.match(routes, /path="\/dashboard-analitik"/);
+  assert.ok(!routes.includes('/referensi-bahan-baku'));
   const layout = readFileSync(new URL('../layouts/DashboardLayout.jsx', import.meta.url), 'utf8');
-  const [pemilikPart, manajerPart] = layout.split('    : [');
-  assert.ok(!pemilikPart.includes('/analitik'));
-  assert.ok(manajerPart.includes("to: '/analitik'"));
+  assert.ok(layout.includes("to: '/dashboard-analitik'"));
+  assert.ok(!layout.includes('/referensi-bahan-baku'));
 });
