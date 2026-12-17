@@ -20,23 +20,23 @@ export default function StatusBadge({ status, size = 'md' }) {
 
   const s = (status || '').toLowerCase();
 
-  if (s === 'aman') {
+  if (s === 'aman' || s === 'terhubung') {
     config = {
       bg: 'bg-[#EAF4DC] text-[#2D5518] border-[#9AC351]',
       dot: 'bg-[#609B26]',
-      label: 'Aman',
+      label: s === 'terhubung' ? 'Terhubung' : 'Aman',
     };
-  } else if (s === 'menipis' || s === 'hampir habis') {
+  } else if (s === 'menipis' || s === 'hampir habis' || s.startsWith('memeriksa')) {
     config = {
       bg: 'bg-[#FEF3C7] text-[#B45309] border-[#FBBF24]',
       dot: 'bg-[#D97706]',
       label: status,
     };
-  } else if (s === 'habis') {
+  } else if (s === 'habis' || s === 'offline') {
     config = {
       bg: 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5]',
       dot: 'bg-[#DC2626]',
-      label: 'Habis',
+      label: s === 'offline' ? 'Offline' : 'Habis',
     };
   }
 
