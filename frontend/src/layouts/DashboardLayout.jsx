@@ -241,7 +241,7 @@ export default function DashboardLayout() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-brand-cream print:bg-white">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-brand-cream print:block print:min-h-0 print:bg-white print:overflow-visible">
       {/* Mobile Header */}
       <div className="no-print lg:hidden flex items-center justify-between px-4 py-3 bg-brand-dark text-white border-b border-white/10 sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
@@ -263,7 +263,7 @@ export default function DashboardLayout() {
 
       {/* Mobile Drawer */}
       {isMobileOpen && (
-        <div className="lg:hidden fixed -inset-1 !m-0 z-50 flex">
+        <div className="no-print lg:hidden fixed -inset-1 !m-0 z-50 flex">
           <div
             className="fixed -inset-1 !m-0 bg-slate-900/60 backdrop-blur-sm"
             onClick={() => setIsMobileOpen(false)}
@@ -280,7 +280,7 @@ export default function DashboardLayout() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full print:p-0 print:max-w-none">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full print:block print:p-0 print:max-w-none print:overflow-visible">
         <Outlet />
       </main>
 

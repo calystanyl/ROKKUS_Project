@@ -1,6 +1,11 @@
 const pool = require('../config/db');
 const { invalidateAiCache } = require('./dashboardController');
-const { notifyStockTransition } = require('../services/telegramAlertService');
+const {
+  isAlertableCategory,
+  evaluateEffectiveStatus,
+  shouldNotifyTransition,
+  sendCriticalStockSummary,
+} = require('../services/telegramAlertService');
 
 const STATUS_SQL = `
   CASE 
@@ -222,7 +227,7 @@ const updateStock = async (req, res) => {
 
   try {
     const beforeRes = await pool.query(
-      'SELECT kategori, stok_terkini, batas_minimum FROM items WHERE id = $1',
+      "SELECT kategori, satuan, stok_terkini, batas_minimum, COALESCE(status_manual, 'Aman') AS status_manual FROM items WHERE id = $1",
       [id]
     );
     const prevRow = beforeRes.rows[0] || null;
@@ -314,16 +319,23 @@ const updateStock = async (req, res) => {
 
     if (prevRow) {
       const updated = result.rows[0];
-      notifyStockTransition({
-        itemId: updated.id,
-        namaBarang: updated.nama_barang,
-        satuan: updated.satuan,
-        prevStok: prevRow.stok_terkini,
-        newStok: updated.stok_terkini,
-        batasMinimum: updated.batas_minimum,
-      }).catch((err) =>
-        console.warn('[TelegramAlert] Gagal mengirim notifikasi update stok:', err.message)
-      );
+      if (isAlertableCategory(updated.kategori)) {
+        const prevEff = evaluateEffectiveStatus(
+          prevRow.stok_terkini,
+          prevRow.batas_minimum,
+          prevRow.status_manual
+        );
+        const nextEff = evaluateEffectiveStatus(
+          updated.stok_terkini,
+          updated.batas_minimum,
+          updated.status_manual
+        );
+        if (shouldNotifyTransition(prevEff, nextEff)) {
+          sendCriticalStockSummary(pool, { onlyIfCritical: true }).catch((err) =>
+            console.warn('[TelegramAlert] Gagal mengirim rekap stok kritis:', err.message)
+          );
+        }
+      }
     }
 
     return res.status(200).json({
@@ -371,10 +383,66 @@ const deleteStock = async (req, res) => {
   }
 };
 
+// POST /api/v1/stocks/notify-telegram
+const notifyTelegramStockSummary = async (req, res) => {
+  try {
+    const summaryResult = await sendCriticalStockSummary(pool, {
+      onlyIfCritical: false,
+    });
+
+    if (!summaryResult.sent) {
+      const reasonMap = {
+        no_recipients: 'TELEGRAM_CHAT_ID belum dikonfigurasi pada server.',
+        missing_telegram_token: 'TELEGRAM_BOT_TOKEN belum dikonfigurasi pada server.',
+      };
+      return res.status(502).json({
+        status: 'fail',
+        message:
+          reasonMap[summaryResult.reason] ||
+          'Gagal mengirim rekap stok ke Telegram. Periksa koneksi dan konfigurasi bot.',
+        data: {
+          sent: false,
+          dryRun: Boolean(summaryResult.dryRun),
+          reason: summaryResult.reason || 'send_failed',
+          habis_count: summaryResult.habisCount,
+          menipis_count: summaryResult.menipisCount,
+          total_physical: summaryResult.totalPhysical,
+        },
+      });
+    }
+
+    const totalCritical = summaryResult.habisCount + summaryResult.menipisCount;
+    const message = summaryResult.dryRun
+      ? `Simulasi rekap stok Telegram berhasil (${summaryResult.habisCount} habis, ${summaryResult.menipisCount} menipis).`
+      : totalCritical > 0
+      ? `Rekap stok kritis berhasil dikirim ke Telegram (${summaryResult.habisCount} habis, ${summaryResult.menipisCount} menipis).`
+      : 'Seluruh stok bahan baku & topping aman. Pesan status aman berhasil dikirim ke Telegram.';
+
+    return res.status(200).json({
+      status: 'success',
+      message,
+      data: {
+        sent: true,
+        dryRun: Boolean(summaryResult.dryRun),
+        habis_count: summaryResult.habisCount,
+        menipis_count: summaryResult.menipisCount,
+        total_physical: summaryResult.totalPhysical,
+      },
+    });
+  } catch (error) {
+    console.error('Error notifyTelegramStockSummary:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Terjadi kesalahan saat mengirim rekap stok ke Telegram',
+    });
+  }
+};
+
 module.exports = {
   getAllStocks,
   getStockById,
   createStock,
   updateStock,
   deleteStock,
+  notifyTelegramStockSummary,
 };
