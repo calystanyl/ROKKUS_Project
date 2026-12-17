@@ -115,6 +115,7 @@ else:
 # 5. NAVIGASI HALAMAN
 # =========================================================
 
+
 pages = [
     st.Page(
         "views/overview.py",
@@ -141,6 +142,33 @@ pages = [
         "views/data_explorer.py",
         title="Data Explorer",
         icon=":material/table_view:",
+    ),
+
+    # Lima halaman analisis Data Science
+    st.Page(
+        "views/stock_condition.py",
+        title="Kondisi Stok",
+        url_path="kondisi-stok",
+    ),
+    st.Page(
+        "views/best_sellers.py",
+        title="Produk Terlaris",
+        url_path="produk-terlaris",
+    ),
+    st.Page(
+        "views/daily_sales.py",
+        title="Pola Harian",
+        url_path="penjualan-harian",
+    ),
+    st.Page(
+        "views/stock_turnover.py",
+        title="Perputaran Stok",
+        url_path="perputaran-stok",
+    ),
+    st.Page(
+        "views/material_price.py",
+        title="Harga Bahan Baku",
+        url_path="harga-bahan-baku",
     ),
 ]
 
