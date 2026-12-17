@@ -1,3 +1,4 @@
+import plotly.express as px
 import streamlit as st
 
 from utils import data as D
@@ -56,6 +57,49 @@ def render():
     if df.empty:
         ui.notice("Tidak ada produk yang cocok dengan filter. Ubah kata kunci atau pilihan filter.", "warn")
         return
+
+    # Wajib DS: kondisi stok dan ranking produk terlaris
+    left, right = st.columns(2)
+    with left:
+        with st.container(border=True):
+            ui.section("Visualisasi Kondisi Stok", "jumlah produk per status")
+            status_df = (df["status_stok"].value_counts().reindex(D.STATUS_ORDER, fill_value=0)
+                         .rename_axis("Status").reset_index(name="Jumlah Produk"))
+            fig = px.bar(status_df, x="Status", y="Jumlah Produk", color="Status", text="Jumlah Produk",
+                         color_discrete_map=ui.STATUS_COLORS)
+            fig.update_traces(textposition="outside", cliponaxis=False)
+            ui.show_chart(ui.style_fig(fig, 330, legend=False))
+    with right:
+        with st.container(border=True):
+            ui.section("Analisis Produk Terlaris", "berdasarkan total unit keluar")
+            top = df.sort_values("total_keluar", ascending=False).head(10).sort_values("total_keluar")
+            fig = px.bar(top, x="total_keluar", y="product_name", orientation="h", text="total_keluar",
+                         labels={"total_keluar":"Jumlah terjual (unit)", "product_name":"Produk"})
+            fig.update_traces(marker_color=ui.GOLD, textposition="outside", cliponaxis=False)
+            ui.show_chart(ui.style_fig(fig, 380, legend=False))
+
+    with st.container(border=True):
+        ui.section("Analisis Perputaran Stok", "proxy periode = total keluar ÷ rata-rata stok awal dan akhir")
+        turnover = df.copy()
+        avg_stock = (turnover["stok_awal"] + turnover["stok_akhir"]) / 2
+        turnover["Rasio Perputaran"] = (turnover["total_keluar"] / avg_stock.where(avg_stock > 0)).fillna(0)
+        turnover["Kategori Pergerakan"] = turnover["Rasio Perputaran"].apply(
+            lambda x: "Fast-moving" if x >= 1 else "Slow-moving")
+        fast = int((turnover["Kategori Pergerakan"] == "Fast-moving").sum())
+        slow = int((turnover["Kategori Pergerakan"] == "Slow-moving").sum())
+        st.caption(f"Fast-moving: {fast} produk · Slow-moving: {slow} produk. Kategori dihitung dengan ambang rasio 1,0; interpretasikan sebagai estimasi periode, bukan standar industri.")
+        tleft, tright = st.columns(2)
+        with tleft:
+            fig = px.bar(turnover.sort_values("Rasio Perputaran").tail(12), x="Rasio Perputaran", y="product_name",
+                         orientation="h", color="Kategori Pergerakan",
+                         color_discrete_map={"Fast-moving":ui.FLOW_COLORS["KELUAR"],"Slow-moving":ui.SAGE},
+                         labels={"product_name":"Produk"})
+            ui.show_chart(ui.style_fig(fig, 390))
+        with tright:
+            dist = turnover["Kategori Pergerakan"].value_counts().rename_axis("Kategori").reset_index(name="Jumlah Produk")
+            fig = px.pie(dist, names="Kategori", values="Jumlah Produk", hole=.58,
+                         color="Kategori", color_discrete_map={"Fast-moving":ui.FLOW_COLORS["KELUAR"],"Slow-moving":ui.SAGE})
+            ui.show_chart(ui.style_fig(fig, 390))
 
     view = df[list(DISPLAY)].rename(columns=DISPLAY).reset_index(drop=True)
     styled = ui.style_status(view, "Status").format({

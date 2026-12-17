@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function DashboardAnalitik() {
   const dashboardUrl =
-    import.meta.env.VITE_STREAMLIT_URL || 'http://localhost:8502';
+    import.meta.env.VITE_STREAMLIT_URL || 'http://localhost:8503';
 
   const embeddedDashboardUrl =
     `${dashboardUrl}${dashboardUrl.includes('?') ? '&' : '?'}embed=true`;

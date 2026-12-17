@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 STATUS_ORDER = ["Safe", "Low", "Empty"]  # skema utama status stok produk jadi
 LOW_MAX = 5  # Low = stok akhir 1..5, Empty = 0, Safe = > 5
@@ -77,10 +77,117 @@ DATE_COLUMNS = {
 
 
 # --------------------------------------------------------------------------- baca & tipe data
+
+
+def _live_db_connection():
+    """Koneksi read-only ke PostgreSQL backend ROKKUS bila backend/.env tersedia."""
+    try:
+        from dotenv import load_dotenv
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+    except ImportError:
+        return None, None
+
+    import os
+    project_root = Path(__file__).resolve().parents[4]
+    env_path = project_root / "backend" / ".env"
+    if not env_path.exists():
+        return None, None
+    load_dotenv(env_path, override=False)
+    required = ["DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME"]
+    if not all(os.getenv(k) for k in required):
+        return None, None
+    conn = psycopg2.connect(
+        host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT", "5432"),
+        user=os.getenv("DB_USER"), password=os.getenv("DB_PASSWORD"),
+        dbname=os.getenv("DB_NAME"), connect_timeout=3,
+    )
+    return conn, RealDictCursor
+
+
+def read_live_database(key: str):
+    """Ambil stok produk jadi dan transaksi langsung dari tabel backend.
+
+    Bahan baku tetap memakai dataset tersendiri karena skema items backend
+    belum memisahkan BOM dan stok bahan baku secara konsisten.
+    """
+    if key == "bahan_baku":
+        return None
+    conn, cursor_factory = _live_db_connection()
+    if conn is None:
+        return None
+    try:
+        with conn.cursor(cursor_factory=cursor_factory) as cur:
+            if key in ("stok", "produk_jadi"):
+                cur.execute("""
+                    SELECT i.id, i.nama_barang, i.kategori, i.stok_awal,
+                           i.stok_terkini, i.batas_minimum,
+                           COALESCE(i.harga_jual, i.harga, 0) AS harga_jual,
+                           COALESCE(SUM(CASE WHEN t.tipe_transaksi='masuk' THEN t.jumlah ELSE 0 END),0) AS total_masuk,
+                           COALESCE(SUM(CASE WHEN t.tipe_transaksi='keluar' THEN t.jumlah ELSE 0 END),0) AS total_keluar
+                    FROM items i
+                    LEFT JOIN stock_transactions t ON t.item_id=i.id
+                    WHERE LOWER(TRIM(i.kategori)) IN ('bahan_utama', 'topping')
+                    GROUP BY i.id ORDER BY i.id
+                """)
+                rows = cur.fetchall()
+                records = []
+                for r in rows:
+                    stock = float(r['stok_terkini'] or 0)
+                    minimum = float(r['batas_minimum'] or 0)
+                    records.append({
+                        'product_id': str(r['id']), 'product_name': r['nama_barang'],
+                        'category': r['kategori'], 'price': float(r['harga_jual'] or 0),
+                        'tanggal_stok': pd.Timestamp.today().normalize(),
+                        'stok_awal': float(r['stok_awal'] or 0),
+                        'total_masuk': float(r['total_masuk'] or 0),
+                        'total_keluar': float(r['total_keluar'] or 0),
+                        'stok_akhir': stock, 'min_stock': minimum,
+                        'status_stok': 'Empty' if stock == 0 else ('Low' if stock <= LOW_MAX else 'Safe'),
+                        'stock_status': 'Habis' if stock == 0 else ('Menipis' if stock <= minimum else 'Aman'),
+                    })
+                frame = pd.DataFrame(records)
+                if key == 'stok':
+                    return frame[['product_id','product_name','category','price','tanggal_stok','stok_awal','total_masuk','total_keluar','stok_akhir','status_stok']]
+                return frame[['product_id','product_name','category','price','tanggal_stok','stok_awal','total_masuk','total_keluar','stok_akhir','min_stock','stock_status']]
+
+            if key == "transaksi":
+                cur.execute("""
+                    SELECT t.id, t.item_id, t.tanggal_transaksi, t.tipe_transaksi, t.jumlah
+                    FROM stock_transactions t JOIN items i ON i.id=t.item_id
+                    WHERE LOWER(TRIM(i.kategori)) IN ('bahan_utama', 'topping')
+                    ORDER BY t.tanggal_transaksi, t.id
+                """)
+                rows = cur.fetchall()
+                return pd.DataFrame([{
+                    'transaction_id': str(r['id']), 'product_id': str(r['item_id']),
+                    'tanggal': r['tanggal_transaksi'], 'jenis_transaksi': str(r['tipe_transaksi']).upper(),
+                    'jumlah': float(r['jumlah']),
+                } for r in rows], columns=['transaction_id','product_id','tanggal','jenis_transaksi','jumlah'])
+        return None
+    finally:
+        conn.close()
+
+
 def read_original(key: str) -> pd.DataFrame:
     """Membaca CSV asli dari folder data/raw atau data/processed."""
+    live = read_live_database(key)
+    if live is not None:
+        return live
+
     folder = "raw" if key == "transaksi" else "processed"
-    file_path = DATA_DIR / folder / DATASETS[key]["file"]
+    filename = DATASETS[key]["file"]
+    file_path = DATA_DIR / folder / filename
+
+    # Mendukung dua struktur folder: data/raw + data/processed,
+    # maupun seluruh CSV langsung di dalam folder data/.
+    if not file_path.exists():
+        flat_path = DATA_DIR / filename
+        if flat_path.exists():
+            file_path = flat_path
+
+    if not file_path.exists():
+        raise FileNotFoundError(str(file_path))
 
     return pd.read_csv(file_path)
 
@@ -269,3 +376,18 @@ def run_checks(data: dict) -> list[dict]:
         f"hasil: {t['stok_awal']} / {t['total_masuk']} / {t['total_keluar']} / {t['stok_akhir']}" + ("" if same else " (berbeda dari angka acuan)"),
         info=not same)
     return checks
+
+
+def live_database_status() -> bool:
+    """True bila koneksi PostgreSQL backend dapat dipakai saat ini."""
+    conn, _ = _live_db_connection()
+    if conn is None:
+        return False
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            return cur.fetchone()[0] == 1
+    except Exception:
+        return False
+    finally:
+        conn.close()

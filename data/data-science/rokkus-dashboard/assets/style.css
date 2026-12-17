@@ -1,130 +1,596 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap');
+﻿
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600&display=swap');
 
-:root{
-  --forest:#386438; --forest-2:#9AC351; --sage:#9AC351; --sage-soft:#EAF4DC;
-  --ivory:#F6F1E2; --card:#FAF8F5; --line:#BDCABA; --ink:#1E2B22; --muted:#6B7A6F;
-  --gold:#C9A227; --clay:#B5523B;
-}
-html, body, .stApp, [class*="css"]{ font-family:'Inter','Segoe UI',sans-serif; }
-.stApp{ background:var(--ivory); color:var(--ink); }
-header[data-testid="stHeader"]{ background:transparent; }
-#MainMenu, footer{ visibility:hidden; }
-.block-container{ padding-top:2.2rem; padding-bottom:3rem; max-width:1280px; }
+/* =========================================================
+   1. GLOBAL VARIABLES
+========================================================= */
 
-/* ---------- sidebar ---------- */
-[data-testid="stSidebar"]{ background:var(--forest); border-right:none; }
-[data-testid="stSidebar"] *{ color:#E9EFE6; }
-[data-testid="stSidebarNav"]::before{
-  content:"ROKKUS\A Mardani Raya  ·  Stock Intelligence";
-  white-space:pre; display:block; padding:1.4rem 1.2rem 1rem;
-  font-family:'Fraunces',Georgia,serif; font-size:1.45rem; font-weight:600; line-height:1.25; color:#F5F1E4;
-  border-bottom:1px solid rgba(255,255,255,.10); margin-bottom:.6rem;
-}
-[data-testid="stSidebarNav"] a{ border-radius:10px; margin:2px 10px; padding:.55rem .8rem; }
-[data-testid="stSidebarNav"] a:hover{ background:rgba(255,255,255,.07); }
-[data-testid="stSidebarNav"] a[aria-current="page"]{ background:rgba(201,162,39,.18); box-shadow:inset 3px 0 0 var(--gold); }
-[data-testid="stSidebarNav"] a span{ font-weight:500; font-size:.95rem; }
-.side-note{ margin:1rem 1rem 0; padding:.85rem .95rem; border-radius:12px; background:rgba(255,255,255,.06);
-  font-size:.78rem; line-height:1.5; color:#CFDACB; }
-.side-note b{ color:#F5F1E4; }
-.side-note .up{ color:var(--gold); font-weight:600; }
+:root {
+    --forest: #1F3D2B;
+    --forest-2: #2E5A3F;
 
-/* ---------- header halaman ---------- */
-.page-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1.4rem; }
-.page-head h1{ font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:2rem; color:var(--forest); margin:0; padding:0; letter-spacing:-.01em; }
-.page-head p{ margin:.35rem 0 0; color:var(--muted); font-size:.95rem; max-width:760px; }
-.tag{ white-space:nowrap; background:var(--sage-soft); color:var(--forest-2); border:1px solid #CFE0D2;
-  padding:.35rem .8rem; border-radius:999px; font-size:.78rem; font-weight:600; }
+    --sidebar-green: #47734A;
+    --sidebar-active: #9AC351;
 
-/* ---------- kartu KPI ---------- */
-.kpi{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.05rem 1.15rem;
-  box-shadow:0 1px 2px rgba(31,61,43,.04), 0 8px 24px -12px rgba(31,61,43,.12); margin-bottom:.9rem; min-height:128px; }
-.kpi-top{ display:flex; justify-content:space-between; align-items:center; }
-.kpi-label{ font-size:.78rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
-.kpi-icon{ width:34px; height:34px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center;
-  background:var(--sage-soft); color:var(--forest-2); }
-.kpi-value{ font-size:2rem; font-weight:700; color:var(--forest); margin-top:.55rem; line-height:1.1; letter-spacing:-.02em; }
-.kpi-sub{ font-size:.8rem; color:var(--muted); margin-top:.3rem; }
-.kpi-gold .kpi-icon{ background:#F8EDCB; color:#8A6A00; }
-.kpi-gold .kpi-value{ color:#8A6A00; }
-.kpi-clay .kpi-icon{ background:#F3DAD3; color:var(--clay); }
-.kpi-clay .kpi-value{ color:var(--clay); }
+    --sage: #8FAE8B;
+    --sage-soft: #E3EFE5;
 
-/* ---------- judul seksi, banner ---------- */
-.sec{ display:flex; align-items:baseline; gap:.7rem; margin:1.3rem 0 .6rem; }
-.sec h3{ margin:0; padding:0; font-size:1.1rem; font-weight:600; color:var(--forest); }
-.sec-cap{ font-size:.8rem; color:var(--muted); }
-.notice{ border-radius:12px; padding:.75rem 1rem; font-size:.86rem; line-height:1.5; margin:.2rem 0 1.1rem; border:1px solid; }
-.notice-info{ background:#F4F1E4; border-color:#E6DFC2; color:#5C5320; }
-.notice-ok{ background:var(--sage-soft); border-color:#CFE0D2; color:var(--forest-2); }
-.notice-warn{ background:#F8EDCB; border-color:#EBD998; color:#6B4F00; }
+    --ivory: #FAF7F0;
+    --card: #FFFFFF;
+    --line: #E7E2D3;
 
-/* ---------- panel / container bergaris ---------- */
-div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"]{
-  background:var(--card); border:1px solid var(--line); border-radius:16px;
-  box-shadow:0 1px 2px rgba(31,61,43,.04), 0 8px 24px -12px rgba(31,61,43,.10); }
+    --ink: #1E2B22;
+    --muted: #6B7A6F;
 
-/* ---------- insight ---------- */
-.insight{ display:flex; gap:.7rem; padding:.65rem 0; border-bottom:1px dashed var(--line); font-size:.9rem; line-height:1.5; }
-.insight:last-child{ border-bottom:none; }
-.insight .dot{ flex:0 0 8px; height:8px; border-radius:50%; background:var(--gold); margin-top:.5rem; }
-
-/* ---------- tabel HTML & badge ---------- */
-.tbl-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:var(--card); }
-.tbl{ width:100%; border-collapse:collapse; font-size:.86rem; }
-.tbl th{ text-align:left; padding:.7rem .9rem; background:#F4F1E4; color:var(--muted); font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; font-weight:600; }
-.tbl td{ padding:.62rem .9rem; border-top:1px solid #EFEBDD; }
-.tbl td.num{ text-align:right; font-variant-numeric:tabular-nums; }
-.tbl tr:hover td{ background:#FBF9F2; }
-.badge{ display:inline-flex; align-items:center; gap:.4rem; padding:.18rem .6rem; border-radius:999px; font-size:.76rem; font-weight:600;
-  color:var(--c); background:color-mix(in srgb, var(--c) 14%, white); }
-.badge i{ width:7px; height:7px; border-radius:50%; background:var(--c); display:inline-block; }
-
-/* ---------- widget ---------- */
-.stButton > button, .stDownloadButton > button{ border-radius:10px; border:1px solid var(--forest-2); background:var(--forest-2); color:#fff; font-weight:600; padding:.45rem 1rem; }
-.stButton > button:hover, .stDownloadButton > button:hover{ background:var(--forest); border-color:var(--forest); color:#fff; }
-.stButton > button[kind="secondary"]{ background:#fff; color:var(--forest-2); }
-.stButton > button[kind="secondary"]:hover{ background:var(--sage-soft); color:var(--forest); }
-[data-baseweb="tab-list"]{ gap:.3rem; }
-[data-baseweb="tab"]{ font-weight:600; }
-[data-testid="stDataFrame"]{ border:1px solid var(--line); border-radius:14px; overflow:hidden; }
-[data-testid="stMetric"]{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.8rem 1rem; }
-
-/* ---------- responsif ---------- */
-@media (max-width: 900px){
-  .block-container{ padding-left:1rem; padding-right:1rem; }
-  .page-head{ flex-direction:column; }
-  .page-head h1{ font-size:1.6rem; }
-  .kpi{ min-height:auto; }
-  .kpi-value{ font-size:1.6rem; }
+    --gold: #C9A227;
+    --clay: #B5523B;
 }
 
+/* =========================================================
+   2. GLOBAL TYPOGRAPHY AND PAGE
+========================================================= */
 
-/* FIX SIDEBAR: SAMAKAN DENGAN APLIKASI ROKKUS */
+html,
+body,
+.stApp,
+.stApp *:not(svg):not(path):not(.material-symbols-rounded):not(.material-symbols-outlined):not(.material-icons):not([data-testid="stIconMaterial"]) {
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+
+.stApp {
+    background: var(--ivory);
+    color: var(--ink);
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+#MainMenu,
+footer {
+    visibility: hidden;
+}
+
+.block-container {
+    padding-top: 2.2rem;
+    padding-bottom: 3rem;
+    max-width: 1280px;
+}
+
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stCaptionContainer"] p,
+label,
+input,
+textarea,
+button,
+[data-baseweb] {
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif !important;
+}
+
+/* =========================================================
+   3. SIDEBAR
+========================================================= */
+
+/* Background seluruh sidebar */
 [data-testid="stSidebar"],
 [data-testid="stSidebar"] > div,
-[data-testid="stSidebar"] > div:first-child {
-    background-color: #386438 !important;
+[data-testid="stSidebarContent"],
+[data-testid="stSidebarUserContent"] {
+    background: var(--sidebar-green) !important;
+    background-color: var(--sidebar-green) !important;
+    border-right: none !important;
+}
+
+/* Logo ROKKUS */
+[data-testid="stSidebarNav"]::before {
+    content: "ROKKUS\A Mardani Raya - Stock Intelligence";
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    display: block;
+
+    padding: 1.2rem 1rem;
+    margin-bottom: 0.6rem;
+
+    font-family: 'Fraunces', Georgia, serif !important;
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.35;
+
+    color: #F5F1E4 !important;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+}
+
+/* Navigasi */
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a {
+    border-radius: 10px;
+    margin: 2px 10px;
+    padding: 0.55rem 0.8rem;
+
+    color: #FFFFFF !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a span {
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+}
+
+/* Hover menu */
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a:hover {
     background: #386438 !important;
 }
 
-[data-testid="stSidebar"] * {
-    color: #F6F1E2 !important;
+/* Menu aktif */
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] {
+    background: var(--sidebar-active) !important;
+    color: var(--forest) !important;
+    box-shadow: inset 3px 0 0 var(--gold) !important;
 }
 
-[data-testid="stSidebarNav"] a[aria-current="page"] {
-    background: #9AC351 !important;
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] span {
+    color: var(--forest) !important;
+}
+
+/* Informasi sumber data */
+[data-testid="stSidebar"] .side-note {
+    margin: 1rem 0.75rem 0;
+    padding: 0.9rem;
+
+    border-radius: 12px;
+    background: #386438 !important;
+
+    color: #F5F1E4 !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 0.75rem;
+    line-height: 1.55;
+
+    overflow-wrap: anywhere;
+    border: 1px solid rgba(255,255,255,0.15);
+}
+
+[data-testid="stSidebar"] .side-note-title {
+    color: #F5D77A !important;
+    font-size: 0.88rem;
+    font-weight: 700;
+    margin-bottom: 0.65rem;
+}
+
+[data-testid="stSidebar"] .side-note p {
+    color: #F5F1E4 !important;
+    font-size: 0.75rem;
+    line-height: 1.55;
+    margin: 0 0 0.7rem;
+}
+
+[data-testid="stSidebar"] .side-note b {
+    color: #F5D77A !important;
+    font-weight: 700;
+}
+
+[data-testid="stSidebar"] .side-note-source {
+    color: #F5D77A !important;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.5;
+    margin-top: 0.5rem;
+}
+
+[data-testid="stSidebar"] .side-note-footer {
+    color: #E0EBDD !important;
+    font-size: 0.7rem;
+    line-height: 1.5;
+
+    margin-top: 0.8rem;
+    padding-top: 0.6rem;
+
+    border-top: 1px solid rgba(255,255,255,0.15);
+}
+
+/* =========================================================
+   4. PAGE HEADER
+========================================================= */
+
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.4rem;
+}
+
+.page-head h1 {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    color: var(--forest);
+    margin: 0;
+    padding: 0;
+    letter-spacing: -0.01em;
+}
+
+.page-head p {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+    max-width: 760px;
+}
+
+.tag {
+    white-space: nowrap;
+    background: var(--sage-soft);
+    color: var(--forest-2);
+    border: 1px solid #CFE0D2;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+/* =========================================================
+   5. KPI CARDS
+========================================================= */
+
+.kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.05rem 1.15rem;
+
+    box-shadow:
+        0 1px 2px rgba(31,61,43,0.04),
+        0 8px 24px -12px rgba(31,61,43,0.12);
+
+    margin-bottom: 0.9rem;
+    min-height: 128px;
+}
+
+.kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.kpi-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--sage-soft);
+    color: var(--forest-2);
+}
+
+.kpi-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--forest);
+    margin-top: 0.55rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+}
+
+.kpi-gold .kpi-icon {
+    background: #F8EDCB;
+    color: #8A6A00;
+}
+
+.kpi-gold .kpi-value {
+    color: #8A6A00;
+}
+
+.kpi-clay .kpi-icon {
+    background: #F3DAD3;
+    color: var(--clay);
+}
+
+.kpi-clay .kpi-value {
+    color: var(--clay);
+}
+
+/* =========================================================
+   6. SECTION HEADINGS AND NOTICES
+========================================================= */
+
+.sec {
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    margin: 1.3rem 0 0.6rem;
+}
+
+.sec h3 {
+    margin: 0;
+    padding: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--forest);
+}
+
+.sec-cap {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.notice {
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    margin: 0.2rem 0 1.1rem;
+    border: 1px solid;
+}
+
+.notice-info {
+    background: #F4F1E4;
+    border-color: #E6DFC2;
+    color: #5C5320;
+}
+
+.notice-ok {
+    background: var(--sage-soft);
+    border-color: #CFE0D2;
+    color: var(--forest-2);
+}
+
+.notice-warn {
+    background: #F8EDCB;
+    border-color: #EBD998;
+    color: #6B4F00;
+}
+
+/* =========================================================
+   7. CONTAINERS AND PANELS
+========================================================= */
+
+div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+
+    box-shadow:
+        0 1px 2px rgba(31,61,43,0.04),
+        0 8px 24px -12px rgba(31,61,43,0.10);
+}
+
+/* =========================================================
+   8. INSIGHTS
+========================================================= */
+
+.insight {
+    display: flex;
+    gap: 0.7rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.insight:last-child {
+    border-bottom: none;
+}
+
+.insight .dot {
+    flex: 0 0 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    margin-top: 0.5rem;
+}
+
+/* =========================================================
+   9. TABLES AND BADGES
+========================================================= */
+
+.tbl-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+}
+
+.tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.tbl th {
+    text-align: left;
+    padding: 0.7rem 0.9rem;
+
+    background: #F4F1E4;
+    color: var(--muted);
+
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.tbl td {
+    padding: 0.62rem 0.9rem;
+    border-top: 1px solid #EFEBDD;
+}
+
+.tbl td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.tbl tr:hover td {
+    background: #FBF9F2;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+
+    font-size: 0.76rem;
+    font-weight: 600;
+
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 14%, white);
+}
+
+.badge i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c);
+    display: inline-block;
+}
+
+/* =========================================================
+   10. BUTTONS AND STREAMLIT WIDGETS
+========================================================= */
+
+.stButton > button,
+.stDownloadButton > button {
+    border-radius: 10px;
+    border: 1px solid var(--forest-2);
+    background: var(--forest-2);
+    color: #FFFFFF;
+
+    font-weight: 600;
+    padding: 0.45rem 1rem;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #FFFFFF;
+}
+
+.stButton > button[kind="secondary"] {
+    background: #FFFFFF;
+    color: var(--forest-2);
+}
+
+.stButton > button[kind="secondary"]:hover {
+    background: var(--sage-soft);
+    color: var(--forest);
+}
+
+[data-baseweb="tab-list"] {
+    gap: 0.3rem;
+}
+
+[data-baseweb="tab"] {
+    font-weight: 600;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+[data-testid="stMetric"] {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 0.8rem 1rem;
+}
+
+/* =========================================================
+   11. RESPONSIVE
+========================================================= */
+
+@media (max-width: 900px) {
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .page-head {
+        flex-direction: column;
+    }
+
+    .page-head h1 {
+        font-size: 1.6rem;
+    }
+
+    .kpi {
+        min-height: auto;
+    }
+
+    .kpi-value {
+        font-size: 1.6rem;
+    }
+
+    [data-testid="stSidebar"] .side-note {
+        font-size: 0.72rem;
+    }
+}
+
+/* =========================================================
+   12. EMBED MODE
+========================================================= */
+
+/* Sidebar Streamlit disembunyikan oleh app.py ketika embed=true.
+   Aturan warna sidebar di atas hanya berlaku untuk mode mandiri. */
+
+/* =========================================================
+   FIX FINAL - PAKSA BACKGROUND SIDEBAR MENJADI HIJAU
+========================================================= */
+
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"][aria-expanded="true"],
+div[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div:first-child,
+[data-testid="stSidebar"] > div:first-child > div {
+    background: #47734A !important;
+    background-color: #47734A !important;
+}
+
+/* Area isi sidebar */
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+
+/* Pastikan logo terlihat */
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"]::before {
     color: #FFFFFF !important;
-    border-radius: 10px !important;
-    box-shadow: none !important;
 }
 
-[data-testid="stSidebarNav"] a:hover {
-    background: #2d522d !important;
+/* Tulisan menu */
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] a,
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] a span {
+    color: #FFFFFF !important;
+    opacity: 1 !important;
 }
 
-
-/* EMBED MODE: HILANGKAN SIDEBAR INTERNAL STREAMLIT */
-body:has(iframe) [data-testid="stSidebar"] {
-    display: none !important;
+/* Menu aktif */
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"],
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] span {
+    background-color: #9AC351 !important;
+    color: #1F3D2B !important;
 }
