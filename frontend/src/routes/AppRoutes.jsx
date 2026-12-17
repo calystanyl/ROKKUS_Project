@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +17,7 @@ import Dashboard from '../pages/Dashboard';
 import CatatanHarian from '../pages/CatatanHarian';
 import KeuanganRekapBulanan from '../pages/KeuanganRekapBulanan';
 import DashboardAnalitik from '../pages/DashboardAnalitik';
+import ReferensiBahanBaku from '../pages/ReferensiBahanBaku';
 
 // Index redirect based on logged in role
 function RootRedirect() {
@@ -73,6 +75,7 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
         {/* Shared routes (Pemilik & Manajer) */}
         <Route
           path="/riwayat"
@@ -90,6 +93,14 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/referensi-bahan-baku"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PEMILIK, ROLES.MANAJER]}>
+              <ReferensiBahanBaku />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Manajer Only routes (View-Only) */}
         <Route
@@ -100,6 +111,14 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/analitik"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.MANAJER]}>
+              <DashboardAnalitik />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Finance & Daily Note routes (Gated by VITE_ENABLE_FINANCE) */}
         {FEATURES.FINANCE && (
@@ -107,7 +126,9 @@ export default function AppRoutes() {
             <Route
               path="/catatan-harian"
               element={
-                <ProtectedRoute allowedRoles={FINANCE_PERMISSIONS.DAILY_NOTE_VIEW_ROLES}>
+                <ProtectedRoute
+                  allowedRoles={FINANCE_PERMISSIONS.DAILY_NOTE_VIEW_ROLES}
+                >
                   <CatatanHarian />
                 </ProtectedRoute>
               }
@@ -115,14 +136,31 @@ export default function AppRoutes() {
             <Route
               path="/keuangan/rekap-bulanan"
               element={
-                <ProtectedRoute allowedRoles={FINANCE_PERMISSIONS.FINANCE_VIEW_ROLES}>
+                <ProtectedRoute
+                  allowedRoles={FINANCE_PERMISSIONS.FINANCE_VIEW_ROLES}
+                >
                   <KeuanganRekapBulanan />
                 </ProtectedRoute>
               }
             />
-            <Route path="/keuangan/omzet" element={<Navigate to="/keuangan/rekap-bulanan" replace />} />
-            <Route path="/keuangan/arus-kas" element={<Navigate to="/keuangan/rekap-bulanan" replace />} />
-            <Route path="/keuangan/laba-rugi" element={<Navigate to="/keuangan/rekap-bulanan" replace />} />
+            <Route
+              path="/keuangan/omzet"
+              element={
+                <Navigate to="/keuangan/rekap-bulanan" replace />
+              }
+            />
+            <Route
+              path="/keuangan/arus-kas"
+              element={
+                <Navigate to="/keuangan/rekap-bulanan" replace />
+              }
+            />
+            <Route
+              path="/keuangan/laba-rugi"
+              element={
+                <Navigate to="/keuangan/rekap-bulanan" replace />
+              }
+            />
           </>
         )}
       </Route>

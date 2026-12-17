@@ -1,3 +1,4 @@
+
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
@@ -19,7 +20,10 @@ const login = async (req, res) => {
     }
 
     const user = result.rows[0];
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user.password_hash
+    );
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -28,11 +32,17 @@ const login = async (req, res) => {
       });
     }
 
-    const normalizedRole =
-      String(user.role || '').trim().toLowerCase() === 'pengelola_stok'
-        ? 'pemilik'
-        : user.role;
+    // Penyesuaian role database dengan role aplikasi
+    const rawRole = String(user.role || '').trim().toLowerCase();
 
+    const normalizedRole =
+      rawRole === 'pengelola_stok'
+        ? 'pemilik'
+        : rawRole === 'pengelola'
+          ? 'manajer'
+          : rawRole;
+
+    // Membuat JWT token
     const token = jwt.sign(
       {
         id: user.id,
@@ -61,6 +71,7 @@ const login = async (req, res) => {
     });
   } catch (error) {
     console.error('Error login:', error);
+
     return res.status(500).json({
       status: 'error',
       message: 'Terjadi kesalahan pada server saat proses login',

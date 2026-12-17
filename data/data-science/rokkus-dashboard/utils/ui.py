@@ -9,12 +9,15 @@ import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-FOREST, SAGE, GOLD, CLAY, INK, MUTED = "#1F3D2B", "#8FAE8B", "#C9A227", "#B5523B", "#1E2B22", "#6B7A6F"
-STATUS_COLORS = {
-    "Safe": "#5E8C6A", "Low": "#D1A83A", "Empty": "#B5523B",
-    "Aman": "#5E8C6A", "Menipis": "#D1A83A", "Habis": "#B5523B",
+# Palet mengikuti website utama (frontend/tailwind.config.js): hijau tua, hijau lime, krem.
+DARK, LIME = "#386438", "#9AC351"
+FOREST, SAGE, GOLD, CLAY, INK, MUTED = DARK, "#C6DC96", "#F1AE00", "#DC2626", "#1E293B", "#64748B"
+CHART_SEQ = ["#386438", "#9AC351", "#5E8F4A", "#C6DC96", "#2D522D", "#7FA33F"]  # urutan warna grafik: hijau tua + lime
+STATUS_COLORS = {  # warna status sama dengan badge website: aman hijau, menipis amber, habis merah
+    "Safe": "#609B26", "Low": "#D97706", "Empty": "#DC2626",
+    "Aman": "#609B26", "Menipis": "#D97706", "Habis": "#DC2626",
 }
-FLOW_COLORS = {"MASUK": "#2E5A3F", "KELUAR": "#C9A227"}
+FLOW_COLORS = {"MASUK": DARK, "KELUAR": LIME}
 
 ICONS = {
     "box": '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
@@ -95,12 +98,12 @@ def html_table(df: pd.DataFrame, badge_col: str | None = None) -> None:
 def style_status(df: pd.DataFrame, col: str):
     """Styler yang mewarnai kolom status agar mudah dibedakan."""
     css = {
-        "Safe": "background-color:#E3EFE5;color:#2E5A3F;font-weight:600",
-        "Aman": "background-color:#E3EFE5;color:#2E5A3F;font-weight:600",
-        "Low": "background-color:#F8EDCB;color:#7A5B00;font-weight:600",
-        "Menipis": "background-color:#F8EDCB;color:#7A5B00;font-weight:600",
-        "Empty": "background-color:#F3DAD3;color:#8A2F1B;font-weight:600",
-        "Habis": "background-color:#F3DAD3;color:#8A2F1B;font-weight:600",
+        "Safe": "background-color:#EAF4DC;color:#2D5518;font-weight:600",
+        "Aman": "background-color:#EAF4DC;color:#2D5518;font-weight:600",
+        "Low": "background-color:#FEF3C7;color:#B45309;font-weight:600",
+        "Menipis": "background-color:#FEF3C7;color:#B45309;font-weight:600",
+        "Empty": "background-color:#FEE2E2;color:#B91C1C;font-weight:600",
+        "Habis": "background-color:#FEE2E2;color:#B91C1C;font-weight:600",
     }
     return df.style.map(lambda v: css.get(v, ""), subset=[col])
 
@@ -108,13 +111,14 @@ def style_status(df: pd.DataFrame, col: str):
 def style_fig(fig, height: int = 360, legend: bool = True):
     fig.update_layout(
         height=height, margin=dict(l=8, r=8, t=24, b=8), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, 'Segoe UI', sans-serif", size=12, color=INK),
-        hoverlabel=dict(bgcolor="white", font_size=12, bordercolor="#E7E2D3"),
+        font=dict(family="'Plus Jakarta Sans', 'Segoe UI', sans-serif", size=12, color=INK),
+        colorway=CHART_SEQ,
+        hoverlabel=dict(bgcolor="white", font_size=12, bordercolor="#E2E8F0"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, title_text=""),
         showlegend=legend,
     )
-    fig.update_xaxes(showgrid=False, linecolor="#E7E2D3")
-    fig.update_yaxes(gridcolor="#EFEBDD", zerolinecolor="#E7E2D3")
+    fig.update_xaxes(showgrid=False, linecolor="#E2E8F0")
+    fig.update_yaxes(gridcolor="#EEF2F6", zerolinecolor="#E2E8F0")
     return fig
 
 

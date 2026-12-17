@@ -128,59 +128,6 @@ def render_actual_purchases():
         )
 
 
-
-def render_public_price_trend():
-    """Tren harga publik telur ayam ras, terpisah dari harga beli UMKM."""
-    price_path = __import__("pathlib").Path(__file__).resolve().parents[1] / "data" / "harga_publik_telur_ayam_des_2026.csv"
-    prices = pd.read_csv(price_path, parse_dates=["tanggal"])
-    prices = prices.sort_values("tanggal")
-    first = prices.iloc[0]
-    last = prices.iloc[-1]
-    change = (last["harga_rata_rata_nasional_rp_per_kg"] / first["harga_rata_rata_nasional_rp_per_kg"] - 1) * 100
-    delta = last["harga_rata_rata_nasional_rp_per_kg"] - first["harga_rata_rata_nasional_rp_per_kg"]
-
-    with st.container(border=True):
-        ui.section(
-            "Tren Harga Publik Bahan Baku",
-            "referensi harga telur ayam ras tingkat eceran nasional"
-        )
-        st.caption("Periode 1–16 Desember 2026 · Satuan: Rp/kg · Sumber publik, bukan harga pembelian ROKKUS.")
-        a, b, c = st.columns(3)
-        a.metric("Harga awal (1 Des)", format_rupiah(first["harga_rata_rata_nasional_rp_per_kg"]) + "/kg")
-        b.metric("Harga terbaru (16 Des)", format_rupiah(last["harga_rata_rata_nasional_rp_per_kg"]) + "/kg")
-        c.metric("Perubahan periode", f"{change:+.2f}%", f"{format_rupiah(delta)}/kg")
-
-        fig = px.line(
-            prices, x="tanggal", y="harga_rata_rata_nasional_rp_per_kg",
-            markers=True, labels={
-                "tanggal": "Tanggal",
-                "harga_rata_rata_nasional_rp_per_kg": "Harga (Rp/kg)"
-            }
-        )
-        fig.update_traces(hovertemplate="%{x|%d %b %Y}<br>Rp %{y:,.0f}/kg<extra></extra>")
-        ui.show_chart(ui.style_fig(fig, 330, legend=False))
-
-        st.caption("Harga eceran nasional telur ayam ras dari Agric.id. Angka ini dipakai sebagai pembanding tren komoditas, bukan sebagai harga beli aktual ROKKUS.")
-        st.markdown("Sumber data: [Agric.id – Harga telur ayam harian](https://agric.id/harga/telur) · Pembanding resmi: [Panel Harga Pangan Badan Pangan Nasional](https://datanonkom.pertanian.go.id/master/harga/panel?periode=harian).")
-
-
-def render_rokkus_expense_notes():
-    """Catatan pengeluaran yang disampaikan UMKM, tidak dianggap harga satuan."""
-    with st.container(border=True):
-        ui.section("Catatan Pengeluaran ROKKUS", "catatan operasional 5 Desember 2026")
-        notes = pd.DataFrame({
-            "Bahan": ["Telur", "Sosis"],
-            "Nominal pengeluaran": [15000, 38000],
-            "Tanggal catatan": ["05-12-2026", "05-12-2026"],
-        })
-        total = int(notes["Nominal pengeluaran"].sum())
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Pengeluaran telur", format_rupiah(15000))
-        c2.metric("Pengeluaran sosis", format_rupiah(38000))
-        c3.metric("Total tercatat", format_rupiah(total))
-        st.dataframe(notes, use_container_width=True, hide_index=True)
-        ui.notice("Catatan ROKKUS mencatat nominal pengeluaran, tetapi kuantitas pembelian tidak tersedia. Karena itu, nominal ini tidak dihitung sebagai harga per kg/pcs dan tidak dicampur dengan harga publik.", "warn")
-
 def render_price_simulation(df):
     """Simulasi sensitivitas harga dan dampak biaya produksi."""
 
@@ -569,9 +516,7 @@ def render():
     with st.container(border=True):
         render_actual_purchases()
 
-    # Analisis perubahan harga: data publik, catatan UMKM, lalu simulasi.
-    render_public_price_trend()
-    render_rokkus_expense_notes()
+    # Simulasi perubahan harga
     render_price_simulation(df)
 
     # Tabel stok bahan baku

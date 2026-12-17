@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -13,11 +14,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  TrendingUp,
   X,
   User,
   BookOpenCheck,
   CalendarRange,
   ChartNoAxesCombined,
+  Tags,
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -37,10 +40,12 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     let active = true;
+
     if (!canEditDailyNote) {
       setTodayMissingNote(false);
       return;
     }
+
     dailyNoteService
       .getStatus()
       .then((res) => {
@@ -51,6 +56,7 @@ export default function DashboardLayout() {
       .catch(() => {
         // Biarkan dot tidak tampil jika pengecekan status gagal
       });
+
     return () => {
       active = false;
     };
@@ -110,6 +116,11 @@ export default function DashboardLayout() {
               },
             ]
           : []),
+        {
+          name: 'Referensi Bahan Baku',
+          to: '/referensi-bahan-baku',
+          icon: Tags,
+        },
       ]
     : [
         {
@@ -133,6 +144,11 @@ export default function DashboardLayout() {
           icon: ChartNoAxesCombined,
         },
         {
+          name: 'Dashboard Analitik',
+          to: '/analitik',
+          icon: TrendingUp,
+        },
+        {
           name: 'Riwayat Transaksi',
           to: '/riwayat',
           icon: History,
@@ -152,6 +168,11 @@ export default function DashboardLayout() {
               },
             ]
           : []),
+        {
+          name: 'Referensi Bahan Baku',
+          to: '/referensi-bahan-baku',
+          icon: Tags,
+        },
       ];
 
   const sidebarContent = (
@@ -235,7 +256,9 @@ export default function DashboardLayout() {
               <p className="text-sm font-bold truncate text-white leading-tight">
                 {user?.name || 'Pengguna'}
               </p>
-              <p className="text-xs text-white/70 truncate">{user?.title || user?.role}</p>
+              <p className="text-xs text-white/70 truncate">
+                {user?.title || user?.role}
+              </p>
             </div>
           </div>
         </div>
@@ -274,9 +297,9 @@ export default function DashboardLayout() {
 
       {/* Mobile Drawer */}
       {isMobileOpen && (
-        <div className="lg:hidden fixed -inset-1 !m-0 z-50 flex">
+        <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed -inset-1 !m-0 bg-slate-900/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
             onClick={() => setIsMobileOpen(false)}
           />
           <div className="relative w-72 max-w-xs bg-brand-dark h-full shadow-2xl z-10">
