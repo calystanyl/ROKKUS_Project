@@ -20,7 +20,6 @@ pool.on('connect', () => {
 
 pool.on('error', (err) => {
   console.error('Terjadi kesalahan pada koneksi PostgreSQL:', err);
-  process.exit(-1);
 });
 
 module.exports = pool;
