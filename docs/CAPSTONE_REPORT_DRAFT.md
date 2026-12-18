@@ -14,10 +14,10 @@ Aplikasi web manajemen stok terintegrasi dengan:
 - **Notifikasi Telegram:** Peringatan otomatis saat stok berubah menjadi `MENIPIS` atau `HABIS`.
 
 ## 3. Hasil Pengujian & Keamanan
-- **GenAI:** 187 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
-- **Machine Learning:** 102 passed, 0 failed (`pytest -q`). Total AI: **289 passed**.
-- **Verifikasi Production Lokal (GenAI → ML):** Terverifikasi pada environment production terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`, `ml_predictions=1`, `ml_forecasts=1`).
-- **Deployment Online GenAI (Railway):** Deployed di `https://rokkusproject-production.up.railway.app` (Deployment `a67d8b81`, `gemini-3.5-flash-lite`); smoke test 8/8 **PASS** ([production_smoke_test.md](../ai/genai/reports/production_smoke_test.md)). Integrasi Backend/Frontend online & deployment ML online masih *outstanding*.
+- **GenAI:** 188 passed, 0 failed, 0 skipped (`pytest tests/ -q`).
+- **Machine Learning:** 102 passed, 0 failed (`pytest -q`). Total AI: **290 passed**.
+- **Backend:** 16 passed, 0 failed (`node --test tests/*.test.js`). Total akumulasi pengujian terpisah: **306 passed** (bukan ukuran akurasi model).
+- **Deployment Online & Integrasi:** GenAI dan ML tersedia online di Railway; Backend lokal berhasil mengakses keduanya (22 barang, 22 predictions, 22 forecasts, Inventory Assistant dari PostgreSQL aktual, fallback Gemini, serta E2E transaksi keluar 152 → 49 pcs dengan Telegram multi-item & timeout `35000 ms` pada `f84b7f6`). Deployment Frontend dan Backend online belum terverifikasi.
 - **ML:** 96 passed, 0 failed, 0 skipped (`pytest -q`).
 - **Backend Alert:** 11 passed, 0 failed, 0 skipped (`node --test`).
 - **Frontend Build:** `vite build` berhasil.

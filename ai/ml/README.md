@@ -532,3 +532,10 @@ Evaluasi langsung pada *chronological split* (`667` train, `174` test, `cutoff_d
 ### 4. Status Testing Terbaru
 Hasil eksekusi `python -m pytest -q` di `ai/ml/`:
 - **93 passed, 0 failed, 0 skipped, 0 warnings** (`test_api.py`: 45, `test_experiments.py`: 2, `test_forecast.py`: 6, `test_predict.py`: 27, `test_preprocessing.py`: 13).
+
+
+---
+
+## Status Pengujian & Deployment Terbaru
+- **Automated Testing:** `pytest -q` → **102 passed, 0 failed** (dijalankan terpisah dari modul GenAI/Backend; bukan ukuran akurasi model).
+- **Deployment:** Service ML tersedia online di Railway (`https://rokkusproject-production-f03761f2.up.railway.app`) dan terintegrasi dengan Backend lokal & GenAI Railway (22 classification predictions & 22 forecasts).
