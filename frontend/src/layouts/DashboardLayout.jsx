@@ -19,7 +19,6 @@ import {
   BookOpenCheck,
   CalendarRange,
   ChartNoAxesCombined,
-  Tags,
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -115,11 +114,6 @@ export default function DashboardLayout() {
               },
             ]
           : []),
-        {
-          name: 'Referensi Bahan Baku',
-          to: '/referensi-bahan-baku',
-          icon: Tags,
-        },
       ]
     : [
         {
@@ -142,7 +136,6 @@ export default function DashboardLayout() {
           to: '/dashboard-analitik',
           icon: ChartNoAxesCombined,
         },
-
         {
           name: 'Riwayat Transaksi',
           to: '/riwayat',
@@ -163,11 +156,6 @@ export default function DashboardLayout() {
               },
             ]
           : []),
-        {
-          name: 'Referensi Bahan Baku',
-          to: '/referensi-bahan-baku',
-          icon: Tags,
-        },
       ];
 
   const sidebarContent = (

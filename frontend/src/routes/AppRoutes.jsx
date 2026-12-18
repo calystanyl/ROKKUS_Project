@@ -17,7 +17,6 @@ import Dashboard from '../pages/Dashboard';
 import CatatanHarian from '../pages/CatatanHarian';
 import KeuanganRekapBulanan from '../pages/KeuanganRekapBulanan';
 import DashboardAnalitik from '../pages/DashboardAnalitik';
-import ReferensiBahanBaku from '../pages/ReferensiBahanBaku';
 
 // Index redirect based on logged in role
 function RootRedirect() {
@@ -90,14 +89,6 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.PEMILIK, ROLES.MANAJER]}>
               <StokTopping />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/referensi-bahan-baku"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.PEMILIK, ROLES.MANAJER]}>
-              <ReferensiBahanBaku />
             </ProtectedRoute>
           }
         />
