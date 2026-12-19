@@ -117,3 +117,17 @@ Tim Capstone **A26-CS159 (ROKKUS)**: Data Science, Machine Learning, Generative 
 
 ## M. Deployment and Demo
 - Status deployment cloud & link demo publik: **Pending** (saat ini dijalankan dan diuji pada lingkungan lokal).
+
+
+---
+
+## Unduhan Model Machine Learning
+
+Artefak model Machine Learning ROKKUS tersedia melalui Google Drive:
+🔗 **[Download Model ML ROKKUS (Google Drive)](https://drive.google.com/drive/folders/14hMasEnLQcziLKpnxq8Ct1g_tEx1K1BA?usp=sharing)**
+
+- `best_model.joblib`: Model **Stock Classification** (`RandomForest`).
+- `forecast_model.joblib`: Model **Stock Forecasting** (prediksi stok T+7).
+- `metadata.json` & `forecast_metadata.json`: Metadata versi, fitur, dan metrik evaluasi model.
+
+Untuk petunjuk penempatan file, pemuatan model (`joblib`), dan cara menjalankan layanan ML, lihat [ai/ml/README.md](ai/ml/README.md).

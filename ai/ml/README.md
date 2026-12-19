@@ -541,3 +541,25 @@ Hasil eksekusi `python -m pytest -q` di `ai/ml/`:
 - **Deployment:** Service ML tersedia online di Railway (`https://rokkusproject-production-f03761f2.up.railway.app`) dan terintegrasi dengan Backend lokal & GenAI Railway (22 classification predictions & 22 forecasts).
 - **Distribusi Kelas (`sample_data/stok_harian.csv`, 870 baris):** `aman`: **626 (71,95%)**, `menipis`: **154 (17,70%)**, `habis`: **90 (10,34%)**.
 - **Targeted Security Testing:** `pytest tests/test_ml_deployment_security.py -q` → **6 passed, 1 warning**.
+
+
+---
+
+## Unduhan & Cara Memuat Model (Google Drive)
+
+Artefak model tersimpan di Google Drive:
+🔗 **[Download Model ML ROKKUS (Google Drive)](https://drive.google.com/drive/folders/14hMasEnLQcziLKpnxq8Ct1g_tEx1K1BA?usp=sharing)**
+
+1. **Unduh & Tempatkan Artefak:** Unduh `best_model.joblib`, `forecast_model.joblib`, `metadata.json`, dan `forecast_metadata.json` ke folder `ai/ml/models/`.
+2. **Kompatibilitas Dependensi:** Pastikan `scikit-learn==1.9.1` dan `joblib>=1.3.0` terinstal (sesuai `requirements.txt` / `requirements-production.txt`).
+3. **Memuat Model dengan `joblib`:**
+   ```python
+   import joblib
+   clf_model = joblib.load("models/best_model.joblib")
+   forecast_model = joblib.load("models/forecast_model.joblib")
+   ```
+4. **Menjalankan Layanan ML:**
+   ```bash
+   cd ai/ml
+   uvicorn src.api:app --host 0.0.0.0 --port 8001
+   ```
