@@ -15,8 +15,8 @@ Modul ini menyediakan layanan pemantauan dan klasifikasi status stok per SKU pro
 ### Catatan Arsitektur: Rule-Based vs Machine Learning
 1. **Klasifikasi Status Stok Aktual (Rule-Based - Disarankan untuk Operasional):**
    Status stok fisik harian bersifat deterministik sesuai kesepakatan bisnis di atas. Evaluasi status aktual dan penanda stok menipis dijalankan menggunakan fungsi `classify_stock_status()` dan `flag_stok_menipis()` di `src/predict.py` serta endpoint `POST /ml/status`. Pendekatan ini instan, akurat 100%, dan **tidak memerlukan file model `.joblib`**.
-2. **Inferensi Model Machine Learning (`POST /ml/predict-status` - Eksperimen/Legacy):**
-   Model Random Forest/Gradient Boosting yang telah dilatih tersimpan di `models/best_model.joblib`. Endpoint ini tetap dipertahankan untuk backward-compatibility eksperimen komparasi model. Prediksi stok masa depan ditunda ke fase berikutnya.
+2. **Inferensi Model Machine Learning (`POST /ml/predict-status` & `POST /ml/forecast-stock`):**
+   Model klasifikasi terpilih adalah **`RandomForest`** (`models/best_model.joblib`, sesuai `models/metadata.json`), dan modul **Stock Forecasting** (`POST /ml/forecast-stock`) sudah diimplementasikan menggunakan `models/forecast_model.joblib`.
 
 ---
 
@@ -532,3 +532,12 @@ Evaluasi langsung pada *chronological split* (`667` train, `174` test, `cutoff_d
 ### 4. Status Testing Terbaru
 Hasil eksekusi `python -m pytest -q` di `ai/ml/`:
 - **93 passed, 0 failed, 0 skipped, 0 warnings** (`test_api.py`: 45, `test_experiments.py`: 2, `test_forecast.py`: 6, `test_predict.py`: 27, `test_preprocessing.py`: 13).
+
+
+---
+
+## Status Pengujian & Deployment Terbaru
+- **Automated Testing:** `pytest -q` → **102 passed, 0 failed** (dijalankan terpisah dari modul GenAI/Backend; bukan ukuran akurasi model).
+- **Deployment:** Service ML tersedia online di Railway (`https://rokkusproject-production-f03761f2.up.railway.app`) dan terintegrasi dengan Backend lokal & GenAI Railway (22 classification predictions & 22 forecasts).
+- **Distribusi Kelas (`sample_data/stok_harian.csv`, 870 baris):** `aman`: **626 (71,95%)**, `menipis`: **154 (17,70%)**, `habis`: **90 (10,34%)**.
+- **Targeted Security Testing:** `pytest tests/test_ml_deployment_security.py -q` → **6 passed, 1 warning**.

@@ -8,16 +8,16 @@ Modul ini bertugas menganalisis stok harian toko, mengklasifikasikan ketersediaa
 
 ## 1. Aturan Konsisten Status Stok (DS Aligned)
 
-Klasifikasi status ketersediaan barang dihitung secara otomatis dan absolut berdasarkan aturan pada `src/core/rules.py` yang diselaraskan 100% dengan dataset tim Data Science:
+Klasifikasi status ketersediaan barang dihitung secara deterministik berdasarkan aturan pada `src/core/rules.py` (`evaluate_stock_status(current_stock, minimum_stock)`):
 
 | Status | Formula Kondisi | Makna Operasional UMKM ROKKUS |
 | :--- | :--- | :--- |
-| **`EMPTY`** | `current_stock == 0` | Stok habis total. Memerlukan **restock darurat hari ini** agar operasional tidak terhenti. |
-| **`LOW`** | `1 <= current_stock <= 5` | Stok menipis. Memerlukan **pemantauan ketat** dan penjadwalan pemesanan ulang ke supplier. |
-| **`SAFE`** | `current_stock > 5` | Stok aman melampaui batas ambang risiko (stok > 5 unit). Kondisi memadai untuk operasional harian. |
+| **`EMPTY`** | `current_stock <= 0` | Stok habis total. Memerlukan **restock darurat hari ini** agar operasional tidak terhenti. |
+| **`LOW`** | `0 < current_stock <= minimum_stock` | Stok menipis (di bawah atau sama dengan batas minimum masing-masing barang). Memerlukan **pemantauan ketat** dan penjadwalan restock. |
+| **`SAFE`** | `current_stock > minimum_stock` | Stok aman melampaui batas minimum barang. Kondisi memadai untuk operasional harian. |
 
-> **Catatan Kompatibilitas `minimum_stock`**:
-> Field `minimum_stock` tetap dipertahankan pada DTO request (`DailyStockItemInput`) untuk menjaga kompatibilitas kontrak dengan backend, namun evaluasi klasifikasi status stok GenAI kini mengacu secara absolut pada ambang batas di atas sesuai standar tim Data Science.
+> **Catatan `minimum_stock`**:
+> Evaluasi status stok GenAI menggunakan `minimum_stock` masing-masing barang agar selaras 100% dengan Dashboard, Backend Express, dan PostgreSQL.
 
 ---
 
@@ -293,8 +293,9 @@ Pengujian otomatis dijalankan secara berkala menggunakan pytest:
 pytest ai/genai/tests/ -v
 ```
 **Status Pengujian Terkini**:
-- **Total Tests**: **187 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking; ML: **102 passed**; Total AI: **289 passed**). Integrasi GenAI → ML terverifikasi pada environment production lokal terisolasi (`ML_MOCK_MODE=false`, `LLM_PROVIDER=mock`, `ml_predictions=1`, `ml_forecasts=1`).
-- **Deployment Online (Railway, 16 Des 2026):** GenAI aktif di `https://rokkusproject-production.up.railway.app` (Deployment `a67d8b81`, `gemini-3.5-flash-lite`); smoke test 8/8 skenario **PASS** ([production_smoke_test.md](reports/production_smoke_test.md)). `ML_API_URL` belum dikonfigurasi di Railway.
+- **Total Tests (Regression Historis)**: **188 passed, 0 failed, 0 skipped** (27 `DeprecationWarning` non-blocking; ML: **102 passed**; Total AI: **290 passed**; dijalankan terpisah per modul, bukan ukuran akurasi model).
+- **Targeted Testing Terbaru**: `test_rag_whatsapp_integration.py` + `test_chatbot_routing_and_guardrails.py` (11 OOC + prompt injection) + `test_deployment_security.py` → **50 passed, 2 failed, 26 warnings** (2 kegagalan pada retrieval RAG modul WhatsApp non-aktif akibat `top_k=2`: `Lotus Biscoff` peringkat 2, `Beef Mayo` peringkat 3).
+- **Deployment Online (Railway):** GenAI (`https://rokkusproject-production.up.railway.app`, `gemini-3.5-flash-lite`) dan ML tersedia online di Railway; integrasi Backend lokal → Railway memproses 22 barang (22 predictions & 22 forecasts), Inventory Assistant dari PostgreSQL aktual, serta fallback saat Gemini gangguan ([production_smoke_test.md](reports/production_smoke_test.md)).
 - **Cakupan Pengujian**:
   - `test_stock_rules.py`: Evaluasi status EMPTY, LOW, SAFE.
   - `test_ds_adapter.py` & `test_actual_analysis.py`: Validasi adapter dataset DS & analisis snapshot aktual.

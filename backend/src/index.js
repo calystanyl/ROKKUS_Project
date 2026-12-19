@@ -12,7 +12,6 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 const dailyNoteRoutes = require('./routes/dailyNoteRoutes');
 const financeRoutes = require('./routes/financeRoutes');
 const assistantRoutes = require('./routes/assistantRoutes');
-const materialReferenceRoutes = require('./routes/materialReferenceRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -33,7 +32,6 @@ app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/daily-notes', dailyNoteRoutes);
 app.use('/api/v1/finance', financeRoutes);
 app.use('/api/v1/assistant', assistantRoutes);
-app.use('/api/v1/material-references', materialReferenceRoutes);
 
 // Handler 404 untuk route tidak dikenal
 app.use((req, res) => {

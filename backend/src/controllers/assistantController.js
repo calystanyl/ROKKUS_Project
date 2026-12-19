@@ -164,7 +164,7 @@ const chatWithInventoryAssistant = async (req, res) => {
         const genRes = await axios.post(
           `${genAiApiUrl}/api/v1/assistant/chat`,
           payload,
-          { headers: buildGenAiHeaders(), timeout: 15000 }
+          { headers: buildGenAiHeaders(), timeout: 35000 }
         );
         return res.status(200).json(genRes.data);
       } catch (genErr) {
