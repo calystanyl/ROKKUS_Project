@@ -44,12 +44,21 @@ def render():
             "Seluruh visualisasi dihitung dari data yang sedang aktif.",
             "ok",
         )
+    
+    elif D.live_database_status():
+        ui.notice(
+            "Sumber data: PostgreSQL ROKKUS. "
+            "Data stok produk dan transaksi dibaca langsung dari database. "
+            "Data bahan baku masih menggunakan dataset terpisah.",
+            "ok",
+        )
     else:
         ui.notice(
             "Dashboard menggunakan dataset bawaan (data sintetis/dummy). "
             "Unggah CSV melalui Data Explorer untuk menggunakan data lainnya.",
             "warn",
         )
+
 
     # KPI baris pertama
     ui.kpi_row([

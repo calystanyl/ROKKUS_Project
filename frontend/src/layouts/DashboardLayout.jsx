@@ -136,7 +136,6 @@ export default function DashboardLayout() {
           to: '/dashboard-analitik',
           icon: ChartNoAxesCombined,
         },
-
         {
           name: 'Riwayat Transaksi',
           to: '/riwayat',
