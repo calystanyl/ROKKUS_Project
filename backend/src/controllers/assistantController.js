@@ -1,6 +1,6 @@
 const axios = require('axios');
 const pool = require('../config/db');
-const { buildGenAiHeaders } = require('./dashboardController');
+const { buildGenAiHeaders, AI_REQUEST_TIMEOUT_MS } = require('./dashboardController');
 
 const PHYSICAL_CATEGORIES = new Set(['bahan_utama', 'topping']);
 
@@ -148,7 +148,7 @@ const chatWithInventoryAssistant = async (req, res) => {
 
   try {
     const inventoryItems = await fetchInventoryContextForAssistant();
-    const genAiApiUrl = (process.env.GENAI_API_URL || '').replace(/\/+$/, '');
+    const genAiApiUrl = (process.env.GENAI_API_URL || '').trim().replace(/\/+$/, '');
 
     const payload = {
       message,
@@ -164,7 +164,7 @@ const chatWithInventoryAssistant = async (req, res) => {
         const genRes = await axios.post(
           `${genAiApiUrl}/api/v1/assistant/chat`,
           payload,
-          { headers: buildGenAiHeaders(), timeout: 15000 }
+          { headers: buildGenAiHeaders(), timeout: AI_REQUEST_TIMEOUT_MS }
         );
         return res.status(200).json(genRes.data);
       } catch (genErr) {

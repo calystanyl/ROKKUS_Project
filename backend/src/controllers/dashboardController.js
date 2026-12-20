@@ -392,8 +392,8 @@ const getDashboardData = async (req, res) => {
           let mlAvailable = false;
           let genAiAvailable = false;
 
-          const mlApiUrl = (process.env.ML_API_URL || '').replace(/\/+$/, '');
-          const genAiApiUrl = (process.env.GENAI_API_URL || '').replace(/\/+$/, '');
+          const mlApiUrl = (process.env.ML_API_URL || '').trim().replace(/\/+$/, '');
+          const genAiApiUrl = (process.env.GENAI_API_URL || '').trim().replace(/\/+$/, '');
           const genAiHeaders = buildGenAiHeaders();
           const mlHeaders = buildMlHeaders();
 
@@ -748,14 +748,14 @@ const getDashboardData = async (req, res) => {
 
 // GET /api/v1/dashboard/actual-analysis -> Proxy ke GenAI POST /api/v1/summary/actual
 const getActualStockAnalysis = async (req, res) => {
-  const genAiApiUrl = (process.env.GENAI_API_URL || '').replace(/\/+$/, '');
+  const genAiApiUrl = (process.env.GENAI_API_URL || '').trim().replace(/\/+$/, '');
 
   if (genAiApiUrl) {
     try {
       const genRes = await axios.post(
         `${genAiApiUrl}/api/v1/summary/actual`,
         {},
-        { headers: buildGenAiHeaders(), timeout: 15000 }
+        { headers: buildGenAiHeaders(), timeout: AI_REQUEST_TIMEOUT_MS }
       );
       return res.status(200).json({
         status: 'success',
@@ -807,4 +807,5 @@ module.exports = {
   invalidateAiCache,
   buildGenAiHeaders,
   buildMlHeaders,
+  AI_REQUEST_TIMEOUT_MS,
 };
