@@ -4,9 +4,10 @@
   "scripts": {
     "dev:ml": "cd ai/ml && .venv\\Scripts\\python.exe -m uvicorn src.api:app --host 127.0.0.1 --port 8001",
     "dev:genai": "cd ai/genai && .venv\\Scripts\\python.exe -m uvicorn src.main:app --host 127.0.0.1 --port 8000",
+    "dev:ds": "cd data/data-science/rokkus-dashboard && .venv\\Scripts\\python.exe -m streamlit run app.py --server.port 8501 --server.headless true",
     "dev:be": "npm --prefix backend run dev",
     "dev:fe": "npm --prefix frontend run dev",
-    "dev": "concurrently -k -n ML,GENAI,BE,FE -c magenta,cyan,green,yellow \"npm run dev:ml\" \"npm run dev:genai\" \"npm run dev:be\" \"npm run dev:fe\""
+    "dev": "concurrently -k -n ML,GENAI,DS,BE,FE -c magenta,cyan,blue,green,yellow \"npm run dev:ml\" \"npm run dev:genai\" \"npm run dev:ds\" \"npm run dev:be\" \"npm run dev:fe\""
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
