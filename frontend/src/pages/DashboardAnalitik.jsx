@@ -13,7 +13,6 @@ import { Skeleton } from '../components/Skeleton';
 import { shouldSimulateLoadFail } from '../services/apiClient';
 import {
   ANALYTICS_TABS,
-  analyticsHealthUrl,
   analyticsUrl,
   findTab,
   normalizeBaseUrl,
@@ -21,7 +20,9 @@ import {
 
 // Menggunakan URL analitik dari .env, dengan fallback port lokal 8503
 const BASE_URL = normalizeBaseUrl(
-  import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:8503'
+  import.meta.env.VITE_ANALYTICS_URL ||
+    import.meta.env.VITE_STREAMLIT_URL ||
+    'http://localhost:8503'
 );
 
 export default function DashboardAnalitik() {
@@ -31,7 +32,6 @@ export default function DashboardAnalitik() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const checkServer = useCallback(async () => {
-    setReachable(null);
     setFrameLoaded(false);
     setErrorMessage('');
 
@@ -41,18 +41,8 @@ export default function DashboardAnalitik() {
       return;
     }
 
-    try {
-      await fetch(analyticsHealthUrl(BASE_URL), {
-        mode: 'no-cors',
-        cache: 'no-store',
-      });
-      setReachable(true);
-    } catch {
-      setReachable(false);
-      setErrorMessage(
-        `Layanan Dashboard Analitik belum dapat dihubungi di ${BASE_URL}. Pastikan layanan analitik aktif lalu coba lagi.`
-      );
-    }
+    // Langsung tandai layanan online agar iframe Streamlit Cloud tidak terblokir oleh pre-check CORS/health
+    setReachable(true);
   }, []);
 
   useEffect(() => {
@@ -242,9 +232,9 @@ export default function DashboardAnalitik() {
                 title={`Analisis ${tab.label}`}
                 src={src}
                 onLoad={() => setFrameLoaded(true)}
-                className={`w-full border-0 ${
+                className={`w-full rounded-xl border-0 ${
                   frameLoaded ? 'block' : 'hidden'
-                } h-[68vh] min-h-[460px] sm:min-h-[580px]`}
+                } h-[72vh] min-h-[560px] sm:h-[800px]`}
               />
             )}
           </div>
